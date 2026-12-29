@@ -565,18 +565,24 @@ export function stepRig(rig: RigState, fs: FingerState[], xHint: number, dt: num
   solveAll();
   // A pressed note must never be missed because the palm is still catching up (fast slides and shifts):
   // carry the whole hand the rest of the way.
+  // Fingers holding a note decide where; one that is only landing decides when nothing is held, or the hand would
+  // stop halfway between the note it is playing and the next one.
+  const holds = [1, 2, 3, 4].filter((f) => fs[f].pressing);
+  const anchors = holds.length ? holds : [1, 2, 3, 4].filter((f) => fs[f].phase === 'land');
   const miss = new THREE.Vector3();
-  let n = 0;
-  for (let f = 1; f <= 4; f++) {
-    const s = fs[f];
-    const fp = rig.fingers[f];
-    if (!(s.pressing || s.phase === 'land') || fp.err < 0.08) continue;
-    const m = _v.copy(s.contact).addScaledVector(UP, FINGERS[f].R[2] * 0.92).sub(fp.T);
-    if (s.flat) m.z = 0; // a barre may lie anywhere along its strings
-    miss.add(m);
-    n++;
-  }
-  if (n) {
+  for (let pass = 0; pass < 3; pass++) {
+    miss.set(0, 0, 0);
+    let n = 0;
+    for (const f of anchors) {
+      const s = fs[f];
+      const fp = rig.fingers[f];
+      if (fp.err < 0.08) continue;
+      const m = _v.copy(s.contact).addScaledVector(UP, FINGERS[f].R[2] * 0.92).sub(fp.T);
+      if (s.flat) m.z = 0; // a barre may lie anywhere along its strings
+      miss.add(m);
+      n++;
+    }
+    if (!n) break;
     miss.divideScalar(n);
     rig.palm.x += miss.x;
     rig.palm.y += miss.y;

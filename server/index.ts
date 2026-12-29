@@ -7,6 +7,8 @@ import { join } from 'node:path';
 import { app } from './app.js';
 import { hasServerKey, MODEL } from './transcribe.js';
 
+if (process.env.FRETVISION_OFFLINE) await (await import('./memoryDb.js')).useMemoryDb();
+
 const PORT = Number(process.env.PORT ?? 8787);
 // Links made by the MCP connector should open the Vite app, not this API port.
 process.env.APP_URL ??= 'http://localhost:5180';

@@ -77,10 +77,10 @@ export function prepareSong(raw: RawSong, id: string = crypto.randomUUID()): Son
   for (const g of groups) if (g.length > 6) g.splice(6);
 
   // 3. Choose string/fret for every event.
-  const positions = chooseStrings(groups, tuning, capo);
+  const positions = chooseStrings(groups, tuning, capo, 60 / tempo);
 
   // 4. Choose hand position and fingers.
-  const fingering = chooseFingers(groups, positions);
+  const fingering = chooseFingers(groups, positions, 60 / tempo);
 
   // 5. Assemble.
   const notes: Note[] = [];
@@ -217,13 +217,18 @@ function localCost(c: Pos[], g: WorkNote[]): number {
   return cost;
 }
 
-function transitionCost(prev: Pos[], cur: Pos[], pg: WorkNote[], g: WorkNote[], lastCentre: number | null): number {
+/** Moving the hand is hard in a hurry and easy with time to spare: 2.2 at speed, 1 around a third of a second, 0.6 in slow music. */
+function hurry(from: WorkNote[], to: WorkNote[], spb: number) {
+  return clamp(0.35 / Math.max(0.01, (to[0].start - from[0].start) * spb), 0.6, 2.2);
+}
+
+function transitionCost(prev: Pos[], cur: Pos[], pg: WorkNote[], g: WorkNote[], lastCentre: number | null, rush: number): number {
   let cost = 0;
   const pc = centre(prev) ?? lastCentre;
   const cc = centre(cur);
   if (pc !== null && cc !== null) {
     const shift = Math.abs(cc - pc);
-    cost += shift <= 2 ? shift * 0.35 : 0.7 + (shift - 2) * 0.9;
+    cost += shift <= 2 ? shift * 0.35 : 0.7 + (shift - 2) * 0.9 * rush;
   }
   if (g.length === 1 && pg.length === 1) {
     const t = g[0].technique;
@@ -236,11 +241,18 @@ function transitionCost(prev: Pos[], cur: Pos[], pg: WorkNote[], g: WorkNote[], 
       else if (t.startsWith('slide') && (a.fret === 0 || b.fret === 0)) cost += 30;
     }
     cost += Math.abs(a.string - b.string) * 0.04;
+  } else {
+    // A slur inside chords or over a held bass still has to stay on one string.
+    g.forEach((n, i) => {
+      if (!LEGATO.includes(n.technique)) return;
+      const up = n.technique === 'hammer_on' || n.technique === 'slide_up';
+      if (!prev.some((a) => a.string === cur[i].string && (up ? a.fret < cur[i].fret : a.fret > cur[i].fret))) cost += 12;
+    });
   }
   return cost;
 }
 
-function chooseStrings(groups: WorkNote[][], tuning: number[], capo: number): Pos[][] {
+function chooseStrings(groups: WorkNote[][], tuning: number[], capo: number, spb: number): Pos[][] {
   if (!groups.length) return [];
   const cands = groups.map((g) => eventCandidates(g, tuning, capo));
   const score: number[][] = [];
@@ -255,12 +267,13 @@ function chooseStrings(groups: WorkNote[][], tuning: number[], capo: number): Po
     score[i] = [];
     back[i] = [];
     centres[i] = [];
+    const rush = hurry(groups[i - 1], groups[i], spb);
     cands[i].forEach((c, ci) => {
       const lc = localCost(c, groups[i]);
       let best = Infinity;
       let arg = 0;
       cands[i - 1].forEach((p, pi) => {
-        const s = score[i - 1][pi] + transitionCost(p, c, groups[i - 1], groups[i], centres[i - 1][pi]);
+        const s = score[i - 1][pi] + transitionCost(p, c, groups[i - 1], groups[i], centres[i - 1][pi], rush);
         if (s < best) (best = s), (arg = pi);
       });
       score[i][ci] = best + lc;
@@ -290,6 +303,8 @@ interface Fingering {
   base: number;
   fingers: FingerChoice[];
 }
+
+const FINGER_EFFORT = [0, 0, 0.02, 0.08, 0.3];
 
 function assignFingers(pos: Pos[], g: WorkNote[], base: number): { fingers: FingerChoice[]; cost: number } | null {
   const fingers: FingerChoice[] = pos.map(() => ({ finger: 0 as Finger, barre: false }));
@@ -331,11 +346,22 @@ function assignFingers(pos: Pos[], g: WorkNote[], base: number): { fingers: Fing
     return c;
   };
 
-  let c = tryAssign(false);
-  if (c === null) c = tryAssign(true);
-  if (c === null) return null;
-  cost += c;
+  // One finger per string, or the index laid across the lowest fret: whichever is easier. A barre would choke an
+  // open string that has to ring under it or beyond it.
+  const separate = tryAssign(false);
+  const kept = fingers.map((f) => ({ ...f }));
+  const lowestFret = byFret.get(frets[0])!;
+  const barreTop = Math.max(...lowestFret.map((i) => pos[i].string));
+  const chokes = pos.some((p) => p.fret === 0 && p.string < barreTop);
+  const barre = lowestFret.length >= 2 && (separate === null || !chokes) ? tryAssign(true) : null;
+  if (separate === null && barre === null) return null;
+  if (separate !== null && (barre === null || separate <= barre + 0.3)) {
+    kept.forEach((f, i) => (fingers[i] = f));
+    cost += separate;
+  } else cost += barre!;
 
+  // Strong fingers first: the pinky is there for reach, not for a note played over and over.
+  for (const i of idx) cost += FINGER_EFFORT[fingers[i].finger];
   for (const i of idx) {
     if (g[i].technique.includes('bend')) {
       const f = fingers[i].finger;
@@ -345,7 +371,7 @@ function assignFingers(pos: Pos[], g: WorkNote[], base: number): { fingers: Fing
   return { fingers, cost };
 }
 
-function chooseFingers(groups: WorkNote[][], positions: Pos[][]): Fingering[] {
+function chooseFingers(groups: WorkNote[][], positions: Pos[][], spb: number): Fingering[] {
   if (!groups.length) return [];
   const MAX_BASE = NUM_FRETS - 3;
   const bases = Array.from({ length: MAX_BASE }, (_, i) => i + 1);
@@ -354,6 +380,7 @@ function chooseFingers(groups: WorkNote[][], positions: Pos[][]): Fingering[] {
   const table: Cell[][] = [];
 
   for (let i = 0; i < groups.length; i++) {
+    const rush = i ? hurry(groups[i - 1], groups[i], spb) : 1;
     const row: Cell[] = bases.map((b): Cell => {
       const a = assignFingers(positions[i], groups[i], b);
       if (!a) return null;
@@ -364,7 +391,7 @@ function chooseFingers(groups: WorkNote[][], positions: Pos[][]): Fingering[] {
         table[i - 1].forEach((prev, pb) => {
           if (!prev) return;
           const moved = Math.abs(bases[pb] - b);
-          let t = moved * 0.6 + (moved ? 0.8 : 0);
+          let t = (moved * 0.6 + (moved ? 0.8 : 0)) * rush;
           const g = groups[i];
           // A hammer-on or pull-off happens inside one hand position: both notes are fretted at once.
           if (g.length === 1 && groups[i - 1].length === 1 && (g[0].technique === 'hammer_on' || g[0].technique === 'pull_off')) {

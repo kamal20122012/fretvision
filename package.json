@@ -3,6 +3,11 @@
   "version": "1.0.0",
   "scripts": {
     "dev": "concurrently -k -n api,web -c yellow,cyan \"tsx watch server/index.ts\" \"vite\"",
+    "dev:offline": "FRETVISION_OFFLINE=1 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY= npm run dev",
+    "test": "concurrently -g \"npm:typecheck\" \"npm:test:*\"",
+    "test:library": "tsx scripts/library-test.ts",
+    "test:sound": "tsx scripts/sound-check.ts",
+    "test:hand": "tsx scripts/hand-check.ts",
     "build": "vite build",
     "start": "tsx server/index.ts",
     "typecheck": "tsc --noEmit"
