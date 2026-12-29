@@ -1,12 +1,13 @@
-// Home for signed-in users: the shared library, reading a new sheet, your songs and the built-in exercises.
+// Home for signed-in users: carry on with the last song, read a new sheet, and the song lists (Songs.tsx).
 // Signed-out visitors get Landing.tsx instead.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { RawSong } from '../types';
-import { DEMOS } from '../demos';
-import { loadLibrary, removeFromLibrary, saveToLibrary, updateLibraryEntry, type LibraryEntry } from '../store';
+import { loadLibrary, saveToLibrary, updateLibraryEntry } from '../store';
 import { AccountButton, useAuthState } from '../auth';
-import { fetchSong, findBySource, hashFiles, shareSong, type SongSummary } from '../library';
-import { LibraryPanel } from './LibraryPanel';
+import { fetchSong, findBySource, hashFiles, saveSong, type SongSummary } from '../library';
+import { Logo } from './Logo';
+import { TabStrip } from './Riff';
+import { Songs } from './Songs';
 import { keyStatus, loadAiSettings, providerInfo } from '../ai/providers';
 import type { Progress } from '../ai/transcribe';
 import { AiPanel, type AiSection, type ReadMode } from './AiPanel';
@@ -23,7 +24,7 @@ type Status =
   | { kind: 'working'; message: string; notes: number; started: number } | { kind: 'error'; message: string };
 
 export function Home({ onOpen }: Props) {
-  const [library, setLibrary] = useState<LibraryEntry[]>(loadLibrary);
+  const [last] = useState(() => loadLibrary()[0]); // the list is kept most recent first
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
   const [files, setFiles] = useState<File[]>([]);
   const [hint, setHint] = useState('');
@@ -40,9 +41,6 @@ export function Home({ onOpen }: Props) {
   const [onboarding, setOnboarding] = useState(() => !onboardingDone(auth.userId) && !Object.values(loadAiSettings().keys).some(Boolean));
   // The connector status is polled while its setup is on screen, so "Connected" appears as soon as the chat connects.
   const connector = useConnector(auth.getToken, aiOpen === 'chat' || onboarding ? 4000 : 0);
-  const [libraryVersion, setLibraryVersion] = useState(0);
-  const [share, setShare] = useState<Record<string, { busy?: boolean; similar?: SongSummary[]; message?: string }>>({});
-
   // A server with its own key (local development) is used by default unless the learner added a key of their own.
   useEffect(() => {
     fetch('/api/health')
@@ -65,15 +63,8 @@ export function Home({ onOpen }: Props) {
     return () => clearInterval(t);
   }, [status.kind]);
 
-  const previews = files.map((f) => ({ name: f.name, url: f.type.startsWith('image/') ? URL.createObjectURL(f) : null }));
-
-  /** Open a song from the shared library, keeping a copy under "Your songs". */
-  const openShared = (raw: RawSong, s: SongSummary) => {
-    const id = `shared-${s.id}`;
-    saveToLibrary({ id, title: raw.title, artist: raw.artist, createdAt: Date.now(), raw, sharedId: s.id });
-    setLibrary(loadLibrary());
-    onOpen(raw, id);
-  };
+  const previews = useMemo(() => files.map((f) => ({ name: f.name, url: f.type.startsWith('image/') ? URL.createObjectURL(f) : null })), [files]);
+  useEffect(() => () => previews.forEach((p) => p.url && URL.revokeObjectURL(p.url)), [previews]);
 
   async function transcribe(skipKnownCheck = false) {
     if (!files.length) return;
@@ -114,6 +105,10 @@ export function Home({ onOpen }: Props) {
           : await transcribeInBrowser(files, hint.trim(), ai, ctrl.signal, onProgress);
       const id = crypto.randomUUID();
       saveToLibrary({ id, title: raw.title, artist: raw.artist, createdAt: Date.now(), raw, sourceHash });
+      // Keep it in the account too, for their other devices. Private: publishing is a separate choice, in My songs.
+      void saveSong(raw, auth.getToken, sourceHash)
+        .then((r) => (r.kind === 'saved' || r.kind === 'duplicate') && updateLibraryEntry(id, { sharedId: r.song.id }))
+        .catch(() => {}); // still in this browser, where My songs offers to save it
       setStatus({ kind: 'idle' });
       onOpen(raw, id);
     } catch (e) {
@@ -128,31 +123,12 @@ export function Home({ onOpen }: Props) {
     setStatus({ kind: 'idle' });
   };
 
-  async function shareEntry(e: LibraryEntry, force = false) {
-    if (!auth.signedIn) return auth.signIn();
-    setShare((m) => ({ ...m, [e.id]: { busy: true } }));
-    try {
-      const r = await shareSong(e.raw, auth.getToken, { sourceHash: e.sourceHash, force });
-      if (r.kind === 'similar') return setShare((m) => ({ ...m, [e.id]: { similar: r.matches } }));
-      if (r.kind === 'quota')
-        return setShare((m) => ({
-          ...m,
-          [e.id]: {
-            message: `Not shared: this song has ${r.needed.toLocaleString()} notes and your shared songs already use ${r.used.toLocaleString()} of your ${r.limit.toLocaleString()}. Remove one of your songs from the library (×) to make room.`,
-          },
-        }));
-      updateLibraryEntry(e.id, { sharedId: r.song.id });
-      setLibrary(loadLibrary());
-      setLibraryVersion((v) => v + 1);
-      setShare((m) => ({ ...m, [e.id]: { message: r.kind === 'duplicate' ? `Already in the library as “${r.song.title}”.` : 'Shared. Others can find it in the library now.' } }));
-    } catch (err) {
-      setShare((m) => ({ ...m, [e.id]: { message: (err as Error).message } }));
-    }
-  }
-
   async function openSummary(s: SongSummary) {
     try {
-      openShared(await fetchSong(s.id, auth.getToken), s);
+      const raw = await fetchSong(s.id, auth.getToken);
+      const id = `shared-${s.id}`;
+      saveToLibrary({ id, title: raw.title, artist: raw.artist, createdAt: Date.now(), raw, sharedId: s.id });
+      onOpen(raw, id);
     } catch (err) {
       setStatus({ kind: 'error', message: (err as Error).message });
     }
@@ -167,18 +143,28 @@ export function Home({ onOpen }: Props) {
   return (
     <div className="home">
       <header className="home-head">
-        <div>
-        <div className="logo">
-          <span className="logo-mark">◆</span> FretVision
-        </div>
-        <div className="home-sub">Sheet music in. A hand on a fretboard showing you how to play it.</div>
-        </div>
+        <Logo />
         <AccountButton />
       </header>
 
-      <div className="home-grid">
-        <div className="home-main">
-        <LibraryPanel onOpen={openShared} version={libraryVersion} />
+      <div className={`desk ${last && !files.length ? '' : 'single'}`}>
+        {last && !files.length && (
+          <button className="resume" onClick={() => onOpen(last.raw, last.id)}>
+            <TabStrip raw={last.raw} />
+            <span className="resume-row">
+              <span className="resume-name">
+                <b>{last.title}</b>
+                {last.artist && <span>{last.artist}</span>}
+              </span>
+              <span className="resume-go">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+                  <path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l10.6-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14z" />
+                </svg>
+                Keep practising
+              </span>
+            </span>
+          </button>
+        )}
         <section
           className={`drop ${dragging ? 'dragging' : ''} ${files.length ? 'has-files' : ''}`}
           onDragOver={(e) => {
@@ -196,10 +182,9 @@ export function Home({ onOpen }: Props) {
           <input ref={input} type="file" multiple accept="image/*,.heic,.heif,application/pdf" hidden onChange={(e) => addFiles(e.target.files)} />
           {!files.length ? (
             <div className="drop-empty">
-              <div className="drop-icon">♪</div>
-              <h2>Drop a photo or PDF of the music</h2>
-              <p>Tabs, guitar notation, piano or vocal sheets, chord charts. Phone photos work, and you can add several pages.</p>
-              <button className="btn primary">Choose files</button>
+              <h2>Learn a new song</h2>
+              <p>Drop a photo or PDF of any tab, score or chord chart. Phone photos work, up to 8 pages. Only you will see it.</p>
+              <button className="btn-solid big">Choose files</button>
             </div>
           ) : (
             <div className="drop-files" onClick={(e) => e.stopPropagation()}>
@@ -208,7 +193,7 @@ export function Home({ onOpen }: Props) {
                   <div key={i} className="thumb">
                     {p.url ? <img src={p.url} alt="" /> : <div className="thumb-pdf">PDF</div>}
                     <span>{p.name}</span>
-                    <button className="thumb-x" onClick={() => setFiles(files.filter((_, j) => j !== i))} disabled={status.kind === 'working'}>
+                    <button className="thumb-x" aria-label={`Remove ${p.name}`} onClick={() => setFiles(files.filter((_, j) => j !== i))} disabled={status.kind === 'working'}>
                       ×
                     </button>
                   </div>
@@ -236,7 +221,7 @@ export function Home({ onOpen }: Props) {
                     <span className="muted">{Math.round((now - status.started) / 1000)}s</span>
                   </div>
                   <div className="muted small">{reader} reads every note, rhythm and technique marking. A page usually takes one to a few minutes; a long piece can take ten or more.</div>
-                  <button className="btn ghost" onClick={() => abort.current?.abort()}>
+                  <button className="btn-quiet" onClick={() => abort.current?.abort()}>
                     Cancel
                   </button>
                 </div>
@@ -244,23 +229,23 @@ export function Home({ onOpen }: Props) {
                 <div className="known">
                   <div>
                     These pages were read before: <b>{status.song.title}</b>
-                    {status.song.artist ? ` by ${status.song.artist}` : ''} is in the library ({status.song.measures} bars).
+                    {status.song.artist ? ` by ${status.song.artist}` : ''} is {status.song.mine ? 'in your songs' : 'in the community'} ({status.song.measures} bars).
                   </div>
                   <div className="known-actions">
-                    <button className="btn primary" onClick={() => openSummary(status.song)}>
+                    <button className="btn-solid" onClick={() => openSummary(status.song)}>
                       Open it
                     </button>
-                    <button className="btn ghost" onClick={() => transcribe(true)}>
+                    <button className="btn-quiet" onClick={() => transcribe(true)}>
                       Read it again anyway
                     </button>
                   </div>
                 </div>
               ) : (
                 <div className="drop-actions">
-                  <button className="btn primary big" onClick={() => transcribe()}>
+                  <button className="btn-solid big" onClick={() => transcribe()}>
                     Teach me this
                   </button>
-                  <button className="btn ghost" onClick={() => setFiles([])}>
+                  <button className="btn-quiet" onClick={() => setFiles([])}>
                     Clear
                   </button>
                 </div>
@@ -269,6 +254,10 @@ export function Home({ onOpen }: Props) {
             </div>
           )}
         </section>
+      </div>
+
+      <Songs onOpen={onOpen} />
+
         <AiPanel
           settings={ai}
           onChange={setAi}
@@ -283,70 +272,6 @@ export function Home({ onOpen }: Props) {
           }}
           attention={aiAttention}
         />
-        </div>
-
-        <aside className="home-side">
-          <div className="panel-title">Try an exercise</div>
-          {DEMOS.map((d, i) => (
-            <button key={i} className="lib-item demo" onClick={() => onOpen(d, `demo-${i}`)}>
-              <b>{d.title}</b>
-              <span>{['Bends, hammer-ons, pull-offs, slides, vibrato', 'Open chords and an F barre, arpeggiated', 'Melody only: the app picks every fingering', 'Fast chromatic runs, Rimsky-Korsakov'][i]}</span>
-            </button>
-          ))}
-          {library.length > 0 && <div className="panel-title" style={{ marginTop: 22 }}>Your songs</div>}
-          {library.map((e) => {
-            const st = share[e.id];
-            return (
-              <div key={e.id} className="lib-entry">
-                <div className="lib-row">
-                  <button className="lib-item" onClick={() => onOpen(e.raw, e.id)}>
-                    <b>{e.title}</b>
-                    <span>
-                      {e.artist ? `${e.artist} · ` : ''}
-                      {e.raw.notes.length} notes · {new Date(e.createdAt).toLocaleDateString()}
-                    </span>
-                  </button>
-                  {auth.enabled &&
-                    (e.sharedId ? (
-                      <span className="lib-share done" title="In the shared library">
-                        ✓
-                      </span>
-                    ) : (
-                      <button className="lib-share" title="Add to the shared library" disabled={st?.busy} onClick={() => shareEntry(e)}>
-                        {st?.busy ? '…' : 'Share'}
-                      </button>
-                    ))}
-                  <button
-                    className="lib-del"
-                    title="Remove from this browser"
-                    onClick={() => {
-                      removeFromLibrary(e.id);
-                      setLibrary(loadLibrary());
-                    }}
-                  >
-                    ×
-                  </button>
-                </div>
-                {st?.similar && (
-                  <div className="share-note">
-                    <span>The library already has songs with a similar title. Is it one of these?</span>
-                    {st.similar.map((m) => (
-                      <a key={m.id} onClick={() => openSummary(m)}>
-                        {m.title}
-                        {m.artist ? ` · ${m.artist}` : ''} ({m.measures} bars)
-                      </a>
-                    ))}
-                    <span>
-                      If yours is a different piece or arrangement: <a onClick={() => shareEntry(e, true)}>share it anyway</a>
-                    </span>
-                  </div>
-                )}
-                {st?.message && <div className="share-note">{st.message}</div>}
-              </div>
-            );
-          })}
-        </aside>
-      </div>
     </div>
   );
 }

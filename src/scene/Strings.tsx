@@ -3,7 +3,7 @@
 // (and pre-lights just before), its name lights up at the nut, and a tag over the soundhole says which string to pick.
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Html } from '@react-three/drei';
+import { Label } from './Label';
 import type { CalculatePosition } from '@react-three/drei/web/Html';
 import * as THREE from 'three';
 import { FINGER_COLORS, SCALE, stringZ } from '../engine/guitar';
@@ -179,16 +179,16 @@ export function Strings() {
           <mesh userData={{ stl: 'strings' }} ref={(m) => (segB.current[s] = m)} geometry={geos[s]} material={mats[s]} castShadow />
           <mesh ref={(m) => (blur.current[s] = m)} geometry={blurGeos[s]} material={blurMats[s]} />
           <group position={[NUT_X - 2.7, 0.35, stringZ(s, 0) * 1.25]}>
-            <Html center zIndexRange={[4, 0]} style={{ pointerEvents: 'none' }}>
+            <Label center zIndexRange={[4, 0]} style={{ pointerEvents: 'none' }}>
               <div ref={(el) => void (nutTags.current[s] = el)} className="string-tag">
                 {SHORT[s]}
               </div>
-            </Html>
+            </Label>
           </group>
           <group position={[PLUCK_TAG_X + (s % 2 ? 0 : -2.2), 0.6, stringZ(s, PLUCK_TAG_X)]}>
-            <Html center zIndexRange={[4, 0]} calculatePosition={s % 2 ? pinOdd : pinEven} style={{ pointerEvents: 'none' }}>
+            <Label center zIndexRange={[4, 0]} calculatePosition={s % 2 ? pinOdd : pinEven} style={{ pointerEvents: 'none' }}>
               <div ref={(el) => void (pluckTags.current[s] = el)} className="pluck-tag" style={{ display: 'none' }} />
-            </Html>
+            </Label>
           </group>
         </group>
       ))}

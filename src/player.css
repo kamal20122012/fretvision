@@ -1,28 +1,20 @@
-/* The lesson screen (src/ui/Player.tsx, Panels.tsx, TransportBar.tsx, TabView.tsx).
-   Same materials as the landing page: rosewood surfaces, spruce for text and for whatever is selected, nickel for
-   lines. The four finger colours are kept for fingers only, so the UI's own highlight is spruce, not orange. */
+/* The lesson screen (src/ui/Player.tsx, Panels.tsx, TransportBar.tsx, TabView.tsx). Colours are in styles.css.
+   The guitar stands in a pale blue room. Ink marks whatever is selected, red is the play button and the playhead, and
+   the four finger colours are kept for fingers only. */
 .player {
-  --spruce: #efe2c4;
-  --spruce-2: rgba(239, 226, 196, 0.62);
-  --spruce-3: rgba(239, 226, 196, 0.12);
-  --wood-0: #160a07;
-  --wood-1: #1c0e0a;
-  --wood-2: #24130d;
-  --wood-3: #301a12;
-  --edge: rgba(239, 226, 196, 0.09);
-  --edge-2: rgba(239, 226, 196, 0.18);
   height: 100%;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
-  background: var(--wood-1);
-  color: var(--spruce);
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--card);
+  color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
 .player button {
   cursor: pointer;
 }
 .player :focus-visible {
-  outline: 2px solid #4cc3ff;
+  outline: 2px solid #0b6fa4;
   outline-offset: 2px;
 }
 
@@ -34,7 +26,7 @@
   font-weight: 650;
   letter-spacing: 0;
   text-transform: none;
-  color: var(--spruce-2, var(--muted));
+  color: var(--ink-2, var(--muted));
 }
 
 /* ---------- Top bar ---------- */
@@ -44,7 +36,7 @@
   gap: 14px;
   padding: 10px 16px;
   border-bottom: 1px solid var(--edge);
-  background: var(--wood-1);
+  background: var(--card);
   position: relative;
   z-index: 30;
 }
@@ -57,10 +49,10 @@
   border-radius: 8px;
   border: 1px solid var(--edge-2);
   background: transparent;
-  color: var(--spruce);
+  color: var(--ink);
 }
 .back:hover {
-  background: var(--wood-3);
+  background: var(--card-3);
 }
 .song-title {
   flex: 1;
@@ -84,7 +76,7 @@
   align-items: center;
   gap: 2px 14px;
   font-size: 13px;
-  color: var(--spruce-2);
+  color: var(--ink-2);
 }
 .tempo-wrap {
   position: relative;
@@ -95,7 +87,7 @@
   border: 0;
   padding: 0;
   font: inherit;
-  color: var(--spruce);
+  color: var(--ink);
   text-decoration: underline;
   text-decoration-color: var(--edge-2);
   text-underline-offset: 3px;
@@ -105,20 +97,20 @@
   text-decoration-color: currentColor;
 }
 .warn-link {
-  color: #ffd28a;
+  color: #8a5200;
 }
 
 .cam-switch {
   display: flex;
   padding: 3px;
   border-radius: 9px;
-  background: var(--wood-0);
+  background: var(--well);
   border: 1px solid var(--edge);
 }
 .cam-switch button {
   border: 0;
   background: none;
-  color: var(--spruce-2);
+  color: var(--ink-2);
   font-size: 13px;
   font-weight: 600;
   padding: 6px 12px;
@@ -126,11 +118,11 @@
   white-space: nowrap;
 }
 .cam-switch button:hover {
-  color: var(--spruce);
+  color: var(--ink);
 }
 .cam-switch button[aria-checked='true'] {
-  background: var(--spruce);
-  color: var(--wood-1);
+  background: var(--ink);
+  color: var(--card);
 }
 
 .menu {
@@ -146,7 +138,7 @@
   border-radius: 8px;
   border: 1px solid var(--edge-2);
   background: transparent;
-  color: var(--spruce);
+  color: var(--ink);
   font-size: 13px;
   font-weight: 600;
 }
@@ -159,7 +151,7 @@
 .icon-btn:hover,
 .menu-btn.on,
 .icon-btn.on {
-  background: var(--wood-3);
+  background: var(--card-3);
 }
 .menu-pop {
   position: absolute;
@@ -169,13 +161,13 @@
   width: 250px;
   padding: 10px 6px 6px;
   border-radius: 10px;
-  background: var(--wood-2);
+  background: var(--card-2);
   border: 1px solid var(--edge-2);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 16px 40px rgba(16, 40, 45, 0.24);
 }
 .menu-title {
   font-size: 12.5px;
-  color: var(--spruce-2);
+  color: var(--ink-2);
   padding: 0 10px 6px;
 }
 .switch {
@@ -189,7 +181,7 @@
   cursor: pointer;
 }
 .switch:hover {
-  background: var(--wood-3);
+  background: var(--card-3);
 }
 .switch input {
   position: absolute;
@@ -200,7 +192,7 @@
   width: 30px;
   height: 18px;
   border-radius: 999px;
-  background: var(--wood-0);
+  background: var(--well);
   border: 1px solid var(--edge-2);
   position: relative;
   flex: none;
@@ -214,19 +206,19 @@
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: var(--spruce-2);
+  background: var(--ink-2);
   transition: transform 0.15s;
 }
 .switch input:checked + .track {
-  background: var(--spruce);
-  border-color: var(--spruce);
+  background: var(--ink);
+  border-color: var(--ink);
 }
 .switch input:checked + .track::after {
   transform: translateX(12px);
-  background: var(--wood-1);
+  background: var(--card);
 }
 .switch input:focus-visible + .track {
-  outline: 2px solid #4cc3ff;
+  outline: 2px solid #0b6fa4;
   outline-offset: 2px;
 }
 .keys-pop {
@@ -249,7 +241,7 @@
 }
 .keys-pop dd {
   margin: 0;
-  color: var(--spruce-2);
+  color: var(--ink-2);
   text-align: right;
 }
 kbd {
@@ -258,7 +250,7 @@ kbd {
   text-align: center;
   padding: 2px 6px;
   border-radius: 4px;
-  background: var(--wood-0);
+  background: var(--well);
   border: 1px solid var(--edge-2);
   border-bottom-width: 2px;
 }
@@ -269,20 +261,20 @@ kbd {
   left: 0;
   z-index: 40;
   width: 280px;
-  background: var(--wood-2);
+  background: var(--card-2);
   border: 1px solid var(--edge-2);
   border-radius: 10px;
   padding: 12px;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
-  color: var(--spruce);
+  box-shadow: 0 16px 40px rgba(16, 40, 45, 0.24);
+  color: var(--ink);
 }
 .tempo-pop-title,
 .tempo-pop-note {
   font-size: 13px;
-  color: var(--spruce-2);
+  color: var(--ink-2);
 }
 .tempo-units {
   display: flex;
@@ -293,14 +285,14 @@ kbd {
   font-size: 13px;
   padding: 6px 10px;
   border-radius: 6px;
-  background: var(--wood-0);
+  background: var(--well);
   border: 1px solid var(--edge-2);
-  color: var(--spruce);
+  color: var(--ink);
 }
 .tempo-units button.on {
-  background: var(--spruce);
-  color: var(--wood-1);
-  border-color: var(--spruce);
+  background: var(--ink);
+  color: var(--card);
+  border-color: var(--ink);
 }
 
 /* ---------- Main: lesson rail + stage ---------- */
@@ -313,7 +305,7 @@ kbd {
   flex: none;
   overflow-y: auto;
   border-right: 1px solid var(--edge);
-  background: var(--wood-1);
+  background: var(--card);
   display: flex;
   flex-direction: column;
 }
@@ -323,7 +315,7 @@ kbd {
 .rail-hint {
   margin: 10px 0 0;
   font-size: 12.5px;
-  color: var(--spruce-2);
+  color: var(--ink-2);
   line-height: 1.45;
 }
 
@@ -348,14 +340,14 @@ kbd {
   font-weight: 800;
   font-size: 20px;
   letter-spacing: -0.01em;
-  color: var(--spruce-2);
+  color: var(--ink-2);
 }
 .coach-head h2.now {
-  color: var(--spruce);
+  color: var(--ink);
 }
 .coach-pos {
   font-size: 13px;
-  color: var(--spruce-2);
+  color: var(--ink-2);
   text-align: right;
 }
 .coach-notes {
@@ -382,7 +374,7 @@ kbd {
   place-items: center;
   font-weight: 800;
   font-size: 15px;
-  color: var(--wood-1);
+  color: var(--card);
   flex: none;
 }
 .coach-note b {
@@ -393,7 +385,7 @@ kbd {
 }
 .coach-note span {
   font-size: 13px;
-  color: var(--spruce-2);
+  color: var(--ink-2);
 }
 .coach-notes.chord .coach-note {
   gap: 8px;
@@ -412,22 +404,22 @@ kbd {
 .coach-tip {
   font-size: 13.5px;
   line-height: 1.5;
-  color: var(--spruce);
-  background: var(--wood-2);
+  color: var(--ink);
+  background: var(--card-2);
   border-radius: 8px;
   padding: 10px 12px;
 }
 .coach-next {
   font-size: 13px;
   line-height: 1.45;
-  color: var(--spruce-2);
+  color: var(--ink-2);
 }
 .coach-next b {
-  color: var(--spruce);
+  color: var(--ink);
   font-weight: 650;
 }
 .coach-move {
-  border-left: 3px solid #4cc3ff;
+  border-left: 3px solid #0b6fa4;
   padding: 2px 0 2px 10px;
   display: flex;
   flex-direction: column;
@@ -439,12 +431,12 @@ kbd {
 }
 .coach-move em {
   font-style: normal;
-  color: #4cc3ff;
+  color: #0b6fa4;
   margin-left: 4px;
 }
 .coach-move span {
   font-size: 13px;
-  color: var(--spruce-2);
+  color: var(--ink-2);
 }
 
 /* Sections as a set list: number, name, bars; the current one fills as it plays. */
@@ -472,12 +464,12 @@ kbd {
   text-align: left;
   border: 0;
   background: none;
-  color: var(--spruce);
+  color: var(--ink);
   padding: 11px 4px 11px 2px;
   column-gap: 10px;
 }
 .section-main:hover {
-  background: var(--wood-2);
+  background: var(--card-2);
 }
 .section-num {
   grid-row: span 2;
@@ -490,7 +482,7 @@ kbd {
   font-size: 12px;
   font-weight: 700;
   border: 1px solid var(--edge-2);
-  color: var(--spruce-2);
+  color: var(--ink-2);
 }
 .section-name {
   font-weight: 650;
@@ -501,7 +493,7 @@ kbd {
 }
 .section-bars {
   font-size: 12.5px;
-  color: var(--spruce-2);
+  color: var(--ink-2);
 }
 .section-progress {
   position: absolute;
@@ -509,32 +501,32 @@ kbd {
   right: 0;
   bottom: -1px;
   height: 2px;
-  background: var(--spruce);
+  background: var(--ink);
   transform-origin: left;
   transform: scaleX(0);
 }
 .section.active .section-num {
-  background: var(--spruce);
-  border-color: var(--spruce);
-  color: var(--wood-1);
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--card);
 }
 .section-loop {
   width: 38px;
   border: 0;
   background: none;
-  color: var(--spruce-2);
+  color: var(--ink-2);
   display: grid;
   place-items: center;
   border-radius: 6px;
   margin: 6px 0;
 }
 .section-loop:hover {
-  color: var(--spruce);
-  background: var(--wood-2);
+  color: var(--ink);
+  background: var(--card-2);
 }
 .section.looping .section-loop {
-  background: var(--spruce);
-  color: var(--wood-1);
+  background: var(--ink);
+  color: var(--card);
 }
 
 .center {
@@ -547,7 +539,7 @@ kbd {
   position: relative;
   flex: 1;
   min-height: 0;
-  background: radial-gradient(1000px 560px at 50% 30%, #3a2216 0%, #1f100b 50%, #120806 100%);
+  background: radial-gradient(1100px 620px at 50% 24%, #e4f0ef 0%, #bfd8db 52%, #8fb7be 100%);
 }
 .stage canvas {
   outline: none;
@@ -563,10 +555,10 @@ kbd {
   padding: 7px 12px;
   list-style: none;
   border-radius: 999px;
-  background: rgba(22, 10, 7, 0.72);
+  background: rgba(247, 250, 248, 0.86);
   backdrop-filter: blur(8px);
   font-size: 12.5px;
-  color: var(--spruce-2);
+  color: var(--ink-2);
   pointer-events: none;
 }
 .finger-key li {
@@ -581,7 +573,7 @@ kbd {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  color: var(--wood-1);
+  color: var(--card);
   font-weight: 800;
   font-size: 11px;
 }
@@ -589,7 +581,10 @@ kbd {
 /* Labels drawn by the 3D scene. */
 .fret-num {
   font: 700 11px 'Archivo Variable', sans-serif;
-  color: rgba(255, 235, 205, 0.55);
+  color: var(--ink);
+  background: rgba(247, 250, 248, 0.78);
+  padding: 1px 5px;
+  border-radius: 999px;
   user-select: none;
 }
 .finger-label {
@@ -599,7 +594,7 @@ kbd {
   display: grid;
   place-items: center;
   font: 800 11.5px 'Archivo Variable', sans-serif;
-  color: #1c0e0a;
+  color: #10282d;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
   transition: opacity 0.15s;
   user-select: none;
@@ -608,9 +603,9 @@ kbd {
   white-space: nowrap;
   padding: 5px 11px;
   border-radius: 999px;
-  background: rgba(28, 14, 10, 0.88);
-  border: 1px solid var(--edge-2, rgba(239, 226, 196, 0.3));
-  color: #efe2c4;
+  background: rgba(16, 40, 45, 0.92);
+  border: 1px solid var(--edge-2, rgba(16, 40, 45, 0.3));
+  color: #fff;
   font-weight: 700;
   font-size: 12.5px;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
@@ -631,8 +626,8 @@ kbd {
   font-stretch: 125%;
   font-size: 160px;
   font-weight: 800;
-  color: var(--spruce);
-  text-shadow: 0 10px 60px rgba(0, 0, 0, 0.6);
+  color: var(--ink);
+  text-shadow: 0 0 50px #fff, 0 0 14px #fff;
   pointer-events: none;
 }
 .warnings {
@@ -643,13 +638,13 @@ kbd {
   width: 340px;
   max-height: calc(100% - 70px);
   overflow-y: auto;
-  background: var(--wood-2);
+  background: var(--card-2);
   border: 1px solid var(--edge-2);
   border-radius: 10px;
   padding: 12px 14px;
   font-size: 13px;
   line-height: 1.5;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 16px 40px rgba(16, 40, 45, 0.24);
 }
 .warnings-head {
   display: flex;
@@ -659,21 +654,21 @@ kbd {
 .warnings-head button {
   background: none;
   border: none;
-  color: var(--spruce-2);
+  color: var(--ink-2);
   font-size: 18px;
   line-height: 1;
 }
 .warnings ul {
   margin: 6px 0 0;
   padding-left: 18px;
-  color: var(--spruce-2);
+  color: var(--ink-2);
 }
 
 /* ---------- Tab: printed on paper ---------- */
 .tab-panel {
   position: relative;
-  background: #f1e6cc;
-  color: #1c0e0a;
+  background: #fdfefd;
+  color: #10282d;
   box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.25);
 }
 .tab-tools {
@@ -685,7 +680,7 @@ kbd {
   gap: 2px;
   padding: 2px;
   border-radius: 7px;
-  background: #e6d8b8;
+  background: #e3edec;
 }
 .tab-tools button {
   width: 26px;
@@ -693,50 +688,50 @@ kbd {
   border-radius: 5px;
   border: 0;
   background: transparent;
-  color: #3a2418;
+  color: #10282d;
   font-size: 15px;
   font-weight: 700;
 }
 .tab-tools button:hover {
-  background: #f8f0dc;
+  background: #ffffff;
 }
 .tab-wrap {
   position: relative;
   overflow: hidden;
-  height: 176px;
+  height: 190px;
 }
 .tab-shift text {
   font: 700 11px 'Archivo Variable', sans-serif;
-  fill: #1e6aa8;
+  fill: #0b6fa4;
 }
 .tab {
   display: block;
   font-family: 'Archivo Variable', sans-serif;
 }
 .tab-line {
-  stroke: #b9a888;
+  stroke: #b4c5c8;
   stroke-width: 1;
 }
 .tab-bar {
-  stroke: #5e4a36;
+  stroke: #3f5a61;
   stroke-width: 1.4;
 }
 .tab-beat {
-  stroke: #d8c9a8;
+  stroke: #d5e0e1;
 }
 .tab-measure {
   font-size: 10.5px;
-  fill: #8a7658;
+  fill: #5b747b;
 }
 .tab-section {
   font: 700 12px 'Archivo Variable', sans-serif;
-  fill: #6b3a1c;
+  fill: #10282d;
 }
 .tab-note {
   cursor: pointer;
 }
 .tab-chip {
-  fill: #f1e6cc;
+  fill: #fdfefd;
   stroke: var(--c);
   stroke-width: 1.5;
   transition: fill 0.1s;
@@ -744,21 +739,21 @@ kbd {
 .tab-fret {
   font-size: 12.5px;
   font-weight: 750;
-  fill: #1c0e0a;
+  fill: #10282d;
 }
 .tab-note.on .tab-chip {
   fill: var(--c);
   stroke-width: 2;
 }
 .tab-note.on .tab-fret {
-  fill: #1c0e0a;
+  fill: #10282d;
 }
 .tab-note:hover .tab-chip {
   stroke-width: 2.4;
 }
 .tab-tech path,
 .tab-tech line {
-  stroke: #5c4632;
+  stroke: #3f5a61;
   stroke-width: 1.3;
   fill: none;
 }
@@ -766,7 +761,7 @@ kbd {
 .tab-tech-text {
   font-size: 10.5px;
   font-weight: 700;
-  fill: #5c4632;
+  fill: #3f5a61;
 }
 .tab-dur {
   fill: var(--c);
@@ -780,7 +775,7 @@ kbd {
   top: 0;
   bottom: 0;
   width: 2px;
-  background: #1c0e0a;
+  background: #10282d;
   pointer-events: none;
 }
 .tab-strings {
@@ -789,9 +784,9 @@ kbd {
   top: 0;
   bottom: 0;
   width: 24px;
-  background: linear-gradient(90deg, #f1e6cc 70%, transparent);
+  background: linear-gradient(90deg, #fdfefd 70%, transparent);
   font: 700 11px 'Archivo Variable', sans-serif;
-  color: #8a7658;
+  color: #5b747b;
   pointer-events: none;
 }
 .tab-strings span {
@@ -801,7 +796,7 @@ kbd {
 
 /* ---------- Transport ---------- */
 .transport {
-  background: var(--wood-1);
+  background: var(--card);
   border-top: 1px solid var(--edge);
   padding: 12px 16px 14px;
 }
@@ -809,7 +804,7 @@ kbd {
   position: relative;
   height: 30px;
   border-radius: 6px;
-  background: var(--wood-0);
+  background: var(--well);
   cursor: pointer;
   user-select: none;
   touch-action: none;
@@ -819,12 +814,12 @@ kbd {
   position: absolute;
   top: 0;
   bottom: 0;
-  background: rgba(239, 226, 196, 0.035);
+  background: rgba(16, 40, 45, 0.035);
   border-right: 1px solid var(--edge-2);
   overflow: hidden;
 }
 .timeline-section.odd {
-  background: rgba(239, 226, 196, 0.07);
+  background: rgba(16, 40, 45, 0.07);
 }
 .timeline-section span {
   position: absolute;
@@ -832,18 +827,18 @@ kbd {
   left: 8px;
   font-size: 11.5px;
   font-weight: 600;
-  color: var(--spruce-2);
+  color: var(--ink-2);
   white-space: nowrap;
 }
 .timeline-section.on span {
-  color: var(--spruce);
+  color: var(--ink);
 }
 .timeline-done {
   position: absolute;
   left: 0;
   bottom: 0;
   height: 2px;
-  background: var(--spruce);
+  background: var(--ink);
   pointer-events: none;
 }
 .timeline-tick {
@@ -859,15 +854,15 @@ kbd {
   width: 2px;
   height: 4px;
   border-radius: 1px;
-  background: rgba(239, 226, 196, 0.3);
+  background: rgba(16, 40, 45, 0.3);
 }
 .timeline-loop {
   position: absolute;
   top: 0;
   bottom: 0;
-  border: 2px solid var(--spruce);
+  border: 2px solid var(--ink);
   border-radius: 6px;
-  background: rgba(239, 226, 196, 0.08);
+  background: rgba(16, 40, 45, 0.08);
   pointer-events: none;
 }
 .timeline-head {
@@ -876,7 +871,7 @@ kbd {
   bottom: 0;
   width: 2px;
   margin-left: -1px;
-  background: var(--spruce);
+  background: var(--ink);
   pointer-events: none;
 }
 .timeline-hover {
@@ -884,8 +879,8 @@ kbd {
   top: 4px;
   transform: translateX(-50%);
   font-size: 11px;
-  background: var(--spruce);
-  color: var(--wood-1);
+  background: var(--ink);
+  color: var(--card);
   font-weight: 700;
   padding: 2px 6px;
   border-radius: 4px;
@@ -909,13 +904,13 @@ kbd {
   align-items: center;
   gap: 12px;
   font-size: 15px;
-  color: var(--spruce-2);
+  color: var(--ink-2);
 }
 .pos-big b {
   font-stretch: 118%;
   font-weight: 800;
   font-size: 22px;
-  color: var(--spruce);
+  color: var(--ink);
   margin-left: 2px;
 }
 .pos-beat {
@@ -927,7 +922,7 @@ kbd {
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  background: var(--wood-3);
+  background: var(--card-3);
 }
 .pos-beat i.sub {
   width: 5px;
@@ -937,15 +932,15 @@ kbd {
   margin-left: 5px;
 }
 .pos-beat i.cur {
-  background: var(--spruce-2);
+  background: var(--ink-2);
 }
 .pos-beat i.on {
-  background: var(--spruce);
-  box-shadow: 0 0 10px rgba(239, 226, 196, 0.7);
+  background: var(--ink);
+  box-shadow: 0 0 10px rgba(16, 40, 45, 0.7);
 }
 .pos-small {
   font-size: 12.5px;
-  color: var(--spruce-2);
+  color: var(--ink-2);
 }
 .transport-buttons {
   display: flex;
@@ -960,12 +955,12 @@ kbd {
   background: transparent;
   display: grid;
   place-items: center;
-  color: var(--spruce-2);
+  color: var(--ink-2);
   transition: transform 0.1s, background 0.15s, color 0.15s;
 }
 .tbtn:hover {
-  background: var(--wood-3);
-  color: var(--spruce);
+  background: var(--card-3);
+  color: var(--ink);
 }
 .tbtn:active {
   transform: scale(0.93);
@@ -974,13 +969,13 @@ kbd {
   width: 56px;
   height: 56px;
   margin: 0 8px;
-  background: var(--spruce);
-  color: var(--wood-1);
+  background: var(--ink);
+  color: var(--card);
   box-shadow: 0 8px 26px rgba(0, 0, 0, 0.45);
 }
 .tbtn.play:hover {
-  background: #fff7e6;
-  color: var(--wood-1);
+  background: #28464d;
+  color: var(--card);
 }
 .transport-opts {
   display: flex;
@@ -997,7 +992,7 @@ kbd {
   margin-right: 8px;
 }
 .speed-label {
-  color: var(--spruce-2);
+  color: var(--ink-2);
 }
 .speed-val {
   font-weight: 750;
@@ -1005,7 +1000,7 @@ kbd {
   width: 42px;
 }
 .speed-bpm {
-  color: var(--spruce-2);
+  color: var(--ink-2);
   font-size: 12.5px;
 }
 .chips {
@@ -1013,7 +1008,7 @@ kbd {
   gap: 2px;
   padding: 2px;
   border-radius: 7px;
-  background: var(--wood-0);
+  background: var(--well);
 }
 .chip {
   border: 0;
@@ -1022,14 +1017,14 @@ kbd {
   font-size: 12px;
   font-weight: 600;
   padding: 4px 8px;
-  color: var(--spruce-2);
+  color: var(--ink-2);
 }
 .chip:hover {
-  color: var(--spruce);
+  color: var(--ink);
 }
 .chip.on {
-  color: var(--wood-1);
-  background: var(--spruce);
+  color: var(--card);
+  background: var(--ink);
 }
 .toggle {
   display: flex;
@@ -1042,19 +1037,19 @@ kbd {
   padding: 0 11px;
   font-size: 13px;
   font-weight: 600;
-  color: var(--spruce-2);
+  color: var(--ink-2);
 }
 .toggle:hover {
-  color: var(--spruce);
-  background: var(--wood-3);
+  color: var(--ink);
+  background: var(--card-3);
 }
 .toggle.on {
-  border-color: var(--spruce);
-  color: var(--wood-1);
-  background: var(--spruce);
+  border-color: var(--ink);
+  color: var(--card);
+  background: var(--ink);
 }
 .player input[type='range'] {
-  accent-color: var(--spruce);
+  accent-color: var(--ink);
   width: 110px;
 }
 .volume-wrap {
@@ -1062,7 +1057,7 @@ kbd {
   align-items: center;
   gap: 6px;
   margin-left: 6px;
-  color: var(--spruce-2);
+  color: var(--ink-2);
 }
 .player input.volume {
   width: 70px;
@@ -1112,6 +1107,95 @@ kbd {
 }
 @media (max-width: 1280px) {
   .transport-practice .toggle svg {
+    display: none;
+  }
+}
+
+/* Finger numbers sit on bright colours, so they are always ink. */
+.coach-note i,
+.finger-key i {
+  color: var(--ink);
+}
+.tbtn.play {
+  background: var(--red);
+  color: #fff;
+  box-shadow: 0 6px 18px rgba(207, 53, 36, 0.32);
+}
+.tbtn.play:hover {
+  background: var(--red-2);
+  color: #fff;
+}
+.tab-playhead,
+.timeline-head,
+.timeline-done {
+  background: var(--red);
+}
+
+/* Phones: the guitar keeps most of the height. The rail shrinks to what to play now, and the timeline stands in for
+   the section list. */
+@media (max-width: 640px) {
+  .topbar {
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    padding: 8px 12px;
+  }
+  .topbar .menu:last-child {
+    display: none; /* keyboard shortcuts */
+  }
+  .cam-switch {
+    order: 9;
+    width: 100%;
+    display: flex;
+  }
+  .cam-switch button {
+    flex: 1;
+    padding-inline: 4px;
+  }
+  .finger-key,
+  .rail-block,
+  .coach-tip,
+  .coach-head {
+    display: none;
+  }
+  .rail {
+    max-height: 104px;
+    overflow: auto;
+  }
+  .coach {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    min-height: 0;
+    padding: 8px 14px;
+  }
+  .coach-notes,
+  .coach-next {
+    margin: 0;
+  }
+  .transport {
+    padding: 8px 12px calc(10px + env(safe-area-inset-bottom));
+  }
+  .transport-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .transport-left {
+    justify-content: space-between;
+    width: 100%;
+    gap: 8px;
+  }
+  .transport-practice {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+  .transport-practice .toggle {
+    padding-inline: 8px;
+  }
+  .pos-beat,
+  .speed .chips,
+  .volume-wrap {
     display: none;
   }
 }

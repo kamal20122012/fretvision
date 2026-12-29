@@ -7,7 +7,7 @@
 // Open strings are marked at the nut ("0"). Plus the hand-position box, the shift target and technique callouts.
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Html } from '@react-three/drei';
+import { Label } from './Label';
 import * as THREE from 'three';
 import { FINGER_COLORS, boardHalfWidth, fretX, pressX, stringZ } from '../engine/guitar';
 import { transport } from '../audio/transport';
@@ -294,9 +294,9 @@ export function Markers({ lookahead = 2.5 }: { lookahead?: number }) {
       </mesh>
       <lineSegments ref={targetEdge} geometry={edgeGeo} material={edgeMat} rotation={[-Math.PI / 2, 0, 0]} visible={false} />
       <group ref={targetLabel}>
-        <Html center zIndexRange={[6, 0]} style={{ pointerEvents: 'none' }}>
+        <Label center zIndexRange={[6, 0]} style={{ pointerEvents: 'none' }}>
           <div ref={targetEl} className="shift-callout" style={{ display: 'none' }} />
-        </Html>
+        </Label>
       </group>
       <mesh ref={box} position={[pressX(5), 0.008, 0]} rotation={[-Math.PI / 2, 0, 0]} material={boxMat} scale={[1, 1, 1]}>
         <planeGeometry args={[1, 1]} />
@@ -309,9 +309,9 @@ export function Markers({ lookahead = 2.5 }: { lookahead?: number }) {
         </group>
       ))}
       <group ref={callout} visible={false}>
-        <Html center zIndexRange={[6, 0]} style={{ pointerEvents: 'none' }}>
+        <Label center zIndexRange={[6, 0]} style={{ pointerEvents: 'none' }}>
           <div ref={calloutEl} className="tech-callout" />
-        </Html>
+        </Label>
       </group>
     </group>
   );

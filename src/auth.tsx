@@ -48,7 +48,7 @@ function Bridge({ children }: { children: ReactNode }) {
 export function AuthProvider({ children }: { children: ReactNode }) {
   if (!PUBLISHABLE_KEY) return <>{children}</>;
   return (
-    <ClerkProvider publishableKey={PUBLISHABLE_KEY} appearance={{ variables: { colorPrimary: '#ffb347' } }}>
+    <ClerkProvider publishableKey={PUBLISHABLE_KEY} appearance={{ variables: { colorPrimary: '#cf3524' } }}>
       <Bridge>{children}</Bridge>
     </ClerkProvider>
   );

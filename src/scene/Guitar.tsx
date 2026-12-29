@@ -2,7 +2,7 @@
 // so a fingertip at pressX(fret) lands exactly behind that fret wire.
 import { useMemo } from 'react';
 import * as THREE from 'three';
-import { Html } from '@react-three/drei';
+import { Label } from './Label';
 import {
   BOARD_HALF_END,
   BOARD_HALF_NUT,
@@ -210,9 +210,9 @@ export function Guitar({ showFretNumbers = true }: { showFretNumbers?: boolean }
 
       {showFretNumbers &&
         [1, 3, 5, 7, 9, 12, 15, 17, 19].map((n) => (
-          <Html key={n} position={[fretCenterX(n), -0.2, boardHalfWidth(fretCenterX(n)) + 1.3]} center zIndexRange={[1, 0]}>
+          <Label key={n} position={[fretCenterX(n), -0.2, boardHalfWidth(fretCenterX(n)) + 1.3]} center zIndexRange={[1, 0]}>
             <div className="fret-num">{n}</div>
-          </Html>
+          </Label>
         ))}
     </group>
   );

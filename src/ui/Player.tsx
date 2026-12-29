@@ -68,7 +68,7 @@ export function Player({ song, onBack, onUpdate }: { song: Song; onBack: () => v
     }
   });
   const [zoom, setZoom] = useState(1);
-  const [showWarnings, setShowWarnings] = useState(song.warnings.length > 0);
+  const [showWarnings, setShowWarnings] = useState(false);
 
   useEffect(() => localStorage.setItem(OPTS_KEY, JSON.stringify(options)), [options]);
 

@@ -24,12 +24,13 @@ AWS_REGION=us-east-1
 
 Check a provider end to end from the terminal: `npx tsx scripts/ai-check.ts page.png bedrock|anthropic|openai|google [model]` (keys from `.env`: `AWS_BEDROCK_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`). Check the connector: `npx tsx scripts/mcp-test.ts [http://…/api/mcp]`.
 
-### Sign-in, the shared library and limits
+### Sign-in, private and published songs, limits
 
 - **Signed out** (`src/ui/Landing.tsx`): a landing page where only the four built-in demos play; they ship with the app, so nothing reaches the server. A `/?song=<id>` link shows "Sign in to open it" and opens after sign-in.
-- **Signed in** (`src/ui/Home.tsx`): reading new sheets, the shared library, your saved songs (kept per user in this browser) and the AI settings. The server enforces the same rule: `/api/library*`, `/api/songs/:id` and `/api/transcribe` answer 401 without a Clerk session token, and every connector tool makes Claude / ChatGPT sign the user in first (connecting and listing tools stay open, as MCP clients need that to start sign-in).
-- **Library** (`server/songs.ts`, Neon Postgres via `DATABASE_URL`): typo-tolerant search (`pg_trgm`); the table is created on first use. Duplicates are caught three ways: the same notes are never stored twice (fingerprint), the same uploaded pages are recognised before any AI read (SHA-256 of the files, "These pages were read before"), and a similar title and artist asks the user first ("share it anyway" / `confirmed_new`). Only the person who added a song can remove it.
-- **Limits:** at most 5,000 notes per song, and 20,000 notes per user across all the songs they shared (`NOTE_QUOTA` to change it). Exact duplicates don't count; removing a song frees its notes. The library header shows "used / limit notes shared"; over the limit, sharing (and the connector) says so instead of saving. `npx tsx scripts/library-test.ts` checks all of this against the real database.
+- **Signed in** (`src/ui/Home.tsx`, lists in `src/ui/Songs.tsx`): reading new sheets, My songs, the Community list and the AI settings. The server enforces the same rule: `/api/library*`, `/api/songs/:id` and `/api/transcribe` answer 401 without a Clerk session token, and every connector tool makes Claude / ChatGPT sign the user in first (connecting and listing tools stay open, as MCP clients need that to start sign-in).
+- **Songs are private by default** (`server/songs.ts`, Neon Postgres via `DATABASE_URL`). A song you read, or add from a chat, is saved to your account and only you can find or open it. Publish in My songs lists it for everyone (`PATCH /api/library/:id`); Make private takes it back. Publishing refuses notes someone has already published and asks first when the title and artist are close to a published song. Pages you have read before are recognised before any AI read (SHA-256 of the files). Search is typo-tolerant (`pg_trgm`). The table is created, and older tables migrated, on first use: songs from before this existed become private.
+- **Limits:** at most 5,000 notes per song, and 20,000 notes per user across all their songs, private or published (`NOTE_QUOTA` to change it). Deleting a song frees its notes.
+- **Offline development:** `npm run dev:offline` runs without Clerk and with an empty in-memory database (PGlite), so it can't touch real songs. `npm test` runs every check; `test:library`, `test:sound` and `test:hand` run one each.
 - **Sign-in** (`src/auth.tsx`, `server/auth.ts`): Clerk, Google or email. The connector uses Clerk OAuth tokens; each connector address is registered in the Clerk dashboard under Agents → MCP servers (`http://localhost:5180/api/mcp`, `https://fretvision.vercel.app/api/mcp`), and clients register through CIMD. Without Clerk keys the app runs with everything open (offline development).
 
 ### Deploying to Vercel
@@ -48,14 +49,15 @@ Project `fretvision` (https://fretvision.vercel.app), with Neon and Clerk from t
 | Finger choreography: each finger's placements (press, hold, release), then lift → arc → hover → land on the beat; pull-off flicks, hammer-ons from higher, slides on the string, bend helpers | `src/scene/choreo.ts` |
 | Hand rig: rigid palm with fixed knuckles, fixed-length bones with real joint limits and coupled curl, palm pose solved each frame so every pressing finger reaches, critically damped motion | `src/scene/rig.ts`, `src/scene/Hand.tsx` |
 | Hand check: plays every demo headless and reports fingertip error, joint limits, neck collisions, speeds (`npx tsx scripts/hand-check.ts [speed]`) | `scripts/hand-check.ts` |
-| Sound: Karplus-Strong plucked strings with pitch automation for bends, slides and vibrato | `src/audio/synth.ts` |
+| Sound: six modelled strings that keep ringing through hammer-ons, pull-offs, slides (stepping over each fret) and bends, played through a guitar-body response | `src/audio/strings.ts`, `strings.worklet.ts`, `synth.ts` |
+| How slurs, slides and bends unfold in time, shared by the sound and the hand | `src/engine/expression.ts` |
 | Clock: one transport drives the audio, 3D scene and tab; lookahead scheduling, loop, speed, count-in | `src/audio/transport.ts` |
 
-Built-in exercises live in `src/demos.ts`. Songs you upload are saved in the browser's localStorage until you share them to the library.
+Built-in exercises live in `src/demos.ts`. Songs you read are saved privately to your account, with a copy in the browser's localStorage so they open fast and keep tempo fixes. A song that couldn't reach the account shows as "Only in this browser" with a save button.
 
 ## Landing page
 
-Signed-out visitors see `src/ui/Landing.tsx` (styles in `src/landing.css`). The hero is the real 3D lesson: `transport.startPreview()` plays the demos on a silent clock (no audio, so it runs before any click), and `<Stage cinematic>` films it with a slow drifting camera. On the first visit of a session a sheet of tab is read by a sweeping line and dissolves into the hand; with reduced motion the intro is skipped and the camera holds still. Palette: rosewood, spruce and nickel, with the four finger colours as the only bright colours. Type: Archivo (expanded for headlines).
+Signed-out visitors see `src/ui/Landing.tsx` (styles in `src/landing.css`). The hero is the real 3D lesson: `transport.startPreview()` plays the demos on a silent clock (no audio, so it runs before any click), and `<Stage cinematic>` films it with a slow drifting camera. On the first visit of a session a sheet of tab is read by a sweeping line and dissolves into the hand; with reduced motion the intro is skipped and the camera holds still. Palette (`src/styles.css`): a pale blue room, white surfaces, dark ink, and red for playing and the main action; the four finger colours always mean a finger. Type: Archivo (expanded for headlines).
 
 ## First run and AI setup
 
@@ -67,7 +69,7 @@ MCP sign-in is OAuth through Clerk: unauthenticated calls get a 401 pointing to 
 
 ## Lesson screen
 
-`src/ui/Player.tsx`, styles in `src/player.css`. Left rail: "Play now" (which finger, string and fret, plus technique tips and hand moves), then the sections as a set list with a loop button each. Centre: the 3D stage with a finger-colour key, over the tab printed on paper. Top bar: camera angles, a View menu for the display toggles, and a keyboard-shortcuts list. Bottom: timeline, practice toggles (loop, click, count-in, trainer), play controls, speed and volume. Spruce marks whatever is selected; the finger colours are used only for fingers.
+`src/ui/Player.tsx`, styles in `src/player.css`. Left rail: "Play now" (which finger, string and fret, plus technique tips and hand moves), then the sections as a set list with a loop button each. Centre: the 3D stage with a finger-colour key, over the tab printed on paper. Top bar: camera angles, a View menu for the display toggles, and a keyboard-shortcuts list. Bottom: timeline, practice toggles (loop, click, count-in, trainer), play controls, speed and volume. Ink marks whatever is selected and red is play and the playhead; the finger colours are used only for fingers.
 
 ## Shortcuts
 

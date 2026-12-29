@@ -1,5 +1,5 @@
-// Client for the shared song library (/api/library, /api/songs). Every call sends the user's Clerk session token:
-// the library is for signed-in users.
+// Client for the user's own songs and the community's (/api/library, /api/songs). Songs are private until published.
+// Every call sends the user's Clerk session token.
 import type { RawSong } from './types';
 
 export interface SongSummary {
@@ -12,9 +12,11 @@ export interface SongSummary {
   source_kind: string;
   created_at: string;
   mine: boolean;
+  visibility: 'private' | 'public';
+  riff: [number, number][];
 }
 
-export type ShareResult =
+export type SaveResult =
   | { kind: 'saved' | 'duplicate'; song: SongSummary }
   | { kind: 'similar'; matches: SongSummary[] }
   | { kind: 'quota'; used: number; limit: number; needed: number };
@@ -43,8 +45,8 @@ async function json<T>(res: Response): Promise<T> {
   return body as T;
 }
 
-export async function searchLibrary(q: string, getToken: GetToken, signal?: AbortSignal): Promise<SongSummary[]> {
-  const res = await fetch(`/api/library?q=${encodeURIComponent(q)}`, { headers: await headers(getToken), signal });
+export async function searchLibrary(scope: 'mine' | 'public', q: string, getToken: GetToken, signal?: AbortSignal): Promise<SongSummary[]> {
+  const res = await fetch(`/api/library?scope=${scope}&limit=${scope === 'mine' ? 200 : 50}&q=${encodeURIComponent(q)}`, { headers: await headers(getToken), signal });
   return (await json<{ results: SongSummary[] }>(res)).results;
 }
 
@@ -59,16 +61,27 @@ export async function findBySource(hash: string, getToken: GetToken): Promise<So
   return (await json<{ song: SongSummary | null }>(res)).song;
 }
 
-export async function shareSong(song: RawSong, getToken: GetToken, opts: { sourceHash?: string; force?: boolean } = {}): Promise<ShareResult> {
+/** Keep a song in the user's account. Nobody else sees it. */
+export async function saveSong(song: RawSong, getToken: GetToken, sourceHash?: string): Promise<SaveResult> {
   const res = await fetch('/api/library', {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...(await headers(getToken)) },
-    body: JSON.stringify({ song, sourceHash: opts.sourceHash, force: opts.force }),
+    body: JSON.stringify({ song, sourceHash, force: true }),
   });
-  return json<ShareResult>(res);
+  return json<SaveResult>(res);
 }
 
-export async function unshareSong(id: string, getToken: GetToken) {
+/** Publish one of the user's songs to the community, or make it private again. */
+export async function setVisibility(id: string, visibility: 'private' | 'public', getToken: GetToken, force = false): Promise<SaveResult> {
+  const res = await fetch(`/api/library/${id}`, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json', ...(await headers(getToken)) },
+    body: JSON.stringify({ visibility, force }),
+  });
+  return json<SaveResult>(res);
+}
+
+export async function deleteSong(id: string, getToken: GetToken) {
   const res = await fetch(`/api/library/${id}`, { method: 'DELETE', headers: await headers(getToken) });
   await json(res);
 }

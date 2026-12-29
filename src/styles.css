@@ -1,21 +1,30 @@
+/* Colours and shared pieces. The palette is guitar paint: a Sonic Blue room, white pickguard surfaces, dark ink, and
+   Fiesta Red for one thing only, playing. The four finger colours (engine/guitar.ts) always mean a finger.
+   One family, Archivo: wide for names and titles, normal for everything else. */
 :root {
-  --bg: #1c0e0a;
-  --panel: #24130d;
-  --panel-2: #2e1911;
-  --line: #3d2418;
-  --text: #efe2c4;
-  --muted: #a8977c;
-  --accent: #ffb347;
-  --accent-2: #ff7a59;
-  --good: #5fe08a;
-  --radius: 12px;
-  --mono: 'JetBrains Mono', 'SF Mono', ui-monospace, Menlo, monospace;
+  --page: #cfe2e3;
+  --card: #f7faf8;
+  --card-2: #e6f0ef;
+  --card-3: #d6e6e6;
+  --well: #ffffff;
+  --ink: #10282d;
+  --ink-2: #46626a;
+  --edge: rgba(16, 40, 45, 0.13);
+  --edge-2: rgba(16, 40, 45, 0.28);
+  --red: #cf3524;
+  --red-2: #b52a1b;
+  --ok: #1e7a4c;
+  --warn: #a86400;
+  --bad: #b3261e;
+  --focus: #0b6fa4;
+  /* names used by the lesson screen's shared pieces */
+  --text: var(--ink);
+  --muted: var(--ink-2);
   font-family: 'Archivo Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  color: var(--text);
-  background: var(--bg);
+  color: var(--ink);
+  background: var(--page);
   -webkit-font-smoothing: antialiased;
 }
-
 * {
   box-sizing: border-box;
 }
@@ -33,107 +42,178 @@ button {
 input {
   font: inherit;
 }
-
-.btn {
-  border: 1px solid var(--line);
-  background: var(--panel-2);
-  border-radius: 999px;
-  padding: 9px 18px;
-  font-weight: 600;
-  transition: transform 0.12s, background 0.2s, border-color 0.2s;
-}
-.btn:hover {
-  border-color: #3a3f49;
-}
-.btn:active {
-  transform: scale(0.97);
-}
-.btn.primary {
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
-  border: none;
-  color: #1b1208;
-}
-.btn.big {
-  padding: 13px 28px;
-  font-size: 16px;
-}
-.btn.ghost {
-  background: transparent;
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 .muted {
-  color: var(--muted);
+  color: var(--ink-2);
 }
 .small {
-  font-size: 12px;
+  font-size: 12.5px;
+}
+.error {
+  color: var(--bad);
+  background: #fbe9e6;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 14.5px;
+}
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-stretch: 122%;
+  font-weight: 750;
+  font-size: 20px;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+.app-splash {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  color: var(--ink-2);
+}
+.incoming {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  text-align: center;
 }
 
 /* ---------------- Home ---------------- */
 .home {
   min-height: 100%;
-  padding: 36px 48px;
-  background: radial-gradient(1200px 600px at 20% -10%, #2a1d12 0%, transparent 60%), radial-gradient(900px 500px at 100% 0%, #10233a 0%, transparent 55%), var(--bg);
+  background: var(--page);
+  padding: 24px clamp(16px, 4vw, 56px) 72px;
+}
+.home > * {
+  max-width: 1160px;
+  margin-inline: auto;
 }
 .home-head {
-  margin-bottom: 28px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 32px;
+  margin-bottom: 26px;
 }
-.logo {
-  font-size: 26px;
-  font-weight: 800;
+.desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(280px, 1fr);
+  gap: 16px;
+  margin-bottom: 44px;
+}
+.desk.single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* The last song, as its own first bars of tab. The one loud thing on the page. */
+.resume {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 26px;
+  min-height: 268px;
+  padding: 28px 28px 24px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--red);
+  color: #fff;
+  text-align: left;
+  overflow: hidden;
+  transition: background 0.15s;
+}
+.resume:hover {
+  background: var(--red-2);
+}
+.tabstrip {
+  display: block;
+  width: calc(100% + 56px);
+  margin: 0 -28px;
+}
+.tabstrip line {
+  stroke: rgba(255, 255, 255, 0.62);
+}
+.tabstrip text {
+  font-size: 11.5px;
+  font-weight: 750;
+  fill: var(--ink);
+}
+.resume-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+}
+.resume-name {
+  min-width: 0;
+}
+.resume-name b {
+  display: block;
+  font-stretch: 122%;
+  font-weight: 750;
+  font-size: clamp(20px, 2.3vw, 29px);
+  line-height: 1.1;
   letter-spacing: -0.02em;
+  text-wrap: balance;
 }
-.logo-mark {
-  color: var(--accent);
-}
-.home-sub {
-  color: var(--muted);
+.resume-name span {
+  display: block;
   margin-top: 6px;
   font-size: 15px;
 }
-.home-grid {
-  display: grid;
-  grid-template-columns: 1fr 340px;
-  gap: 28px;
-  max-width: 1280px;
-}
-.drop {
-  border: 1.5px dashed #343944;
-  border-radius: 20px;
-  min-height: 440px;
-  display: flex;
+.resume-go {
+  flex: none;
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  background: rgba(20, 22, 27, 0.6);
-  transition: border-color 0.2s, background 0.2s;
+  gap: 8px;
+  height: 46px;
+  padding: 0 20px 0 16px;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 700;
+}
+.resume-go svg {
+  color: var(--red);
+}
+
+.drop {
+  display: flex;
+  border-radius: 18px;
+  background: var(--card);
   cursor: pointer;
+  transition: box-shadow 0.15s;
 }
 .drop.has-files {
   cursor: default;
-  align-items: stretch;
 }
 .drop.dragging {
-  border-color: var(--accent);
-  background: rgba(255, 179, 71, 0.06);
+  box-shadow: inset 0 0 0 3px var(--ink);
 }
 .drop-empty {
-  text-align: center;
-  max-width: 460px;
-  padding: 40px;
-}
-.drop-icon {
-  font-size: 54px;
-  color: var(--accent);
-  line-height: 1;
-  margin-bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 28px;
 }
 .drop-empty h2 {
   margin: 0 0 10px;
-  font-size: 24px;
-  letter-spacing: -0.01em;
+  font-stretch: 122%;
+  font-weight: 750;
+  font-size: 22px;
+  letter-spacing: -0.02em;
 }
 .drop-empty p {
-  color: var(--muted);
+  margin: 0 0 24px;
+  max-width: 40ch;
   line-height: 1.5;
-  margin: 0 0 22px;
+  color: var(--ink-2);
+}
+.drop-empty .btn-solid {
+  margin-top: auto;
 }
 .drop-files {
   width: 100%;
@@ -151,10 +231,11 @@ input {
   position: relative;
   width: 150px;
   height: 196px;
-  border-radius: 10px;
+  padding: 0;
+  border-radius: 8px;
   overflow: hidden;
-  background: var(--panel-2);
-  border: 1px solid var(--line);
+  background: var(--well);
+  border: 1px solid var(--edge-2);
   display: flex;
   flex-direction: column;
 }
@@ -162,50 +243,54 @@ input {
   flex: 1;
   object-fit: cover;
   min-height: 0;
-  background: #fff;
 }
 .thumb-pdf {
   flex: 1;
   display: grid;
   place-items: center;
-  font-weight: 800;
-  color: var(--accent);
+  font-weight: 750;
 }
 .thumb span {
-  font-size: 11px;
+  font-size: 12px;
   padding: 6px 8px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  color: var(--muted);
+  color: var(--ink-2);
 }
 .thumb-x {
   position: absolute;
   top: 6px;
   right: 6px;
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
   border: none;
-  background: rgba(0, 0, 0, 0.65);
+  background: var(--ink);
+  color: #fff;
 }
 .thumb.add {
   align-items: center;
   justify-content: center;
-  color: var(--muted);
+  color: var(--ink-2);
+  background: transparent;
   border-style: dashed;
 }
-.hint-input {
-  background: var(--panel-2);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  color: var(--text);
-  padding: 11px 14px;
+.hint-input,
+.search {
+  height: 42px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: 1px solid var(--edge-2);
+  background: var(--well);
+  color: var(--ink);
 }
-.drop-actions {
+.drop-actions,
+.known-actions {
   display: flex;
-  gap: 12px;
+  gap: 10px;
   align-items: center;
+  flex-wrap: wrap;
 }
 .working {
   display: flex;
@@ -217,255 +302,285 @@ input {
   display: flex;
   justify-content: space-between;
   width: 100%;
-  font-weight: 600;
+  font-weight: 650;
 }
 .working-bar {
   width: 100%;
   height: 4px;
   border-radius: 4px;
-  background: var(--line);
+  background: var(--card-3);
   overflow: hidden;
 }
 .working-bar span {
   display: block;
   height: 100%;
   width: 30%;
-  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  background: var(--ink);
   animation: slide 1.4s ease-in-out infinite;
 }
 @keyframes slide {
-  0% {
+  from {
     transform: translateX(-100%);
   }
-  100% {
+  to {
     transform: translateX(340%);
   }
 }
-.error {
-  color: #ff8a8a;
-  background: rgba(255, 80, 80, 0.08);
-  border: 1px solid rgba(255, 80, 80, 0.25);
-  padding: 10px 14px;
-  border-radius: 10px;
-}
-.home-side {
+.known {
   display: flex;
-  align-self: start;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
 }
-.lib-row {
+
+/* Song lists */
+.songs {
+  margin-bottom: 44px;
+}
+.songs-head {
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.tabs {
+  display: flex;
+  gap: 24px;
+}
+.tabs button {
+  padding: 6px 0;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  font-stretch: 118%;
+  font-weight: 700;
+  font-size: 19px;
+  letter-spacing: -0.015em;
+  color: var(--ink-2);
+}
+.tabs button:hover {
+  color: var(--ink);
+}
+.tabs button[aria-selected='true'] {
+  color: var(--ink);
+  border-color: var(--ink);
+}
+.search {
+  width: min(300px, 100%);
+}
+.songs-empty {
+  margin: 0;
+  padding: 26px 0;
+  max-width: 56ch;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.song-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--card);
+}
+.song + .song {
+  border-top: 1px solid var(--edge);
+}
+.song-line {
+  display: flex;
+  align-items: center;
+  padding-right: 14px;
+}
+.song-line:hover {
+  background: var(--card-2);
+}
+.song-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 13px 18px;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.song-open:focus-visible {
+  outline-offset: -3px;
+}
+.riff {
+  flex: none;
+  width: 132px;
+  height: auto;
+}
+.riff rect {
+  fill: var(--ink);
+}
+.song-name {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.song-name b {
+  font-weight: 700;
+  font-size: 16px;
+  line-height: 1.25;
+}
+.song-name span {
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.song-side {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.who {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 4px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.who.pub {
+  color: var(--ok);
+}
+.icon-only {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink-2);
+}
+.icon-only:hover {
+  background: var(--card-3);
+  color: var(--ink);
+}
+.ask {
   display: flex;
   gap: 6px;
 }
-.lib-item {
-  flex: 1;
-  text-align: left;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 12px 14px;
+.btn-quiet.danger {
+  color: var(--bad);
+  border-color: currentColor;
+}
+.song-note {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  transition: border-color 0.2s, transform 0.12s;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 2px 18px 16px 172px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink-2);
 }
-.lib-item:hover {
-  border-color: #3d4350;
-  transform: translateY(-1px);
+.song-note-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
 }
-.lib-item span {
-  color: var(--muted);
-  font-size: 12.5px;
-}
-.lib-item.demo b::before {
-  content: '◆ ';
-  color: var(--accent);
-}
-.lib-del {
-  width: 34px;
-  border-radius: 10px;
-  border: 1px solid var(--line);
-  background: transparent;
-  color: var(--muted);
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
-/* ---------------- Player ---------------- */
+@media (max-width: 820px) {
+  .desk {
+    grid-template-columns: minmax(0, 1fr);
+    margin-bottom: 32px;
+  }
+  .resume {
+    min-height: 0;
+    padding: 22px 20px 20px;
+  }
+  .tabstrip {
+    width: calc(100% + 40px);
+    margin: 0 -20px;
+  }
+  .resume-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .search {
+    width: 100%;
+  }
+  .tabs {
+    gap: 18px;
+  }
+  .tabs button {
+    font-size: 17px;
+  }
+  .song-line {
+    flex-direction: column;
+    align-items: stretch;
+    padding-right: 0;
+  }
+  .song-open {
+    gap: 14px;
+    padding: 14px 14px 10px;
+  }
+  .riff {
+    width: 76px;
+  }
+  .song-side {
+    padding: 0 14px 12px 104px;
+    flex-wrap: wrap;
+  }
+  .song-note {
+    padding: 0 14px 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .working-bar span {
+    animation-duration: 6s;
+  }
+}
+
+/* ---------------- Labels drawn in the 3D scene ---------------- */
 .shift-callout {
   white-space: nowrap;
-  font: 700 12px -apple-system, sans-serif;
-  color: #0c1a24;
-  background: #4cc3ff;
+  font-weight: 700;
+  font-size: 12px;
+  color: #fff;
+  background: var(--focus);
   padding: 3px 9px;
   border-radius: 999px;
-  box-shadow: 0 4px 14px rgba(76, 195, 255, 0.4);
 }
-
-/* Which string: names at the nut, and a tag over the soundhole for each string to pluck. */
 .string-tag {
   width: 15px;
   height: 15px;
   border-radius: 4px;
   display: grid;
   place-items: center;
-  font: 800 10px var(--mono);
-  position: relative;
-  background: rgba(28, 14, 10, 0.6);
-  color: rgba(255, 255, 255, 0.55);
+  font-weight: 800;
+  font-size: 10px;
   transition: background 0.12s, color 0.12s, transform 0.12s;
   user-select: none;
 }
 .pluck-tag {
   white-space: nowrap;
-  font: 800 12px var(--mono);
+  font-weight: 800;
+  font-size: 12px;
   color: #fff;
-  background: rgba(28, 14, 10, 0.82);
+  background: rgba(16, 40, 45, 0.9);
   border: 2px solid #fff;
   padding: 1px 8px;
   border-radius: 999px;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
   user-select: none;
-}
-
-/* Home: which AI reads the music (src/ui/AiPanel.tsx). */
-.home-main {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  min-width: 0;
-}
-.incoming {
-  min-height: 100vh;
-  display: grid;
-  place-items: center;
-  text-align: center;
-  gap: 12px;
-}
-
-/* ---------------- Shared library ---------------- */
-.home-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 16px;
-}
-.library {
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: rgba(20, 22, 27, 0.6);
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.library-head {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.library-head .panel-title {
-  margin: 0;
-}
-.library-search {
-  width: 100%;
-  background: var(--panel-2);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  color: var(--text);
-  padding: 10px 12px;
-  font-size: 14px;
-}
-.library-search:focus {
-  outline: none;
-  border-color: rgba(255, 179, 71, 0.6);
-}
-.library-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 8px;
-  max-height: 260px;
-  overflow-y: auto;
-}
-.library-empty {
-  grid-column: 1 / -1;
-  padding: 6px 2px;
-}
-.known {
-  border: 1px solid rgba(95, 224, 138, 0.35);
-  background: rgba(95, 224, 138, 0.07);
-  border-radius: 10px;
-  padding: 10px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.known-actions {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.share-note {
-  font-size: 12.5px;
-  color: var(--muted);
-  padding: 4px 2px 2px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.share-note a {
-  color: var(--accent);
-  cursor: pointer;
-}
-.lib-share {
-  border-radius: 10px;
-  border: 1px solid var(--line);
-  background: transparent;
-  color: var(--muted);
-  font-size: 12px;
-  padding: 0 10px;
-}
-.lib-share.done {
-  color: var(--good);
-  border-color: rgba(95, 224, 138, 0.3);
-}
-.lib-entry {
-  display: flex;
-  flex-direction: column;
-}
-
-.app-splash {
-  height: 100%;
-  display: grid;
-  place-items: center;
-  color: var(--muted);
-}
-
-/* Note allowance meter (shared library) */
-.usage {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--muted);
-  white-space: nowrap;
-}
-.usage-bar {
-  width: 80px;
-  height: 5px;
-  border-radius: 3px;
-  background: var(--line);
-  overflow: hidden;
-}
-.usage-bar span {
-  display: block;
-  height: 100%;
-  background: var(--good);
-}
-.usage.near .usage-bar span {
-  background: var(--accent-2);
-}
-.usage.near {
-  color: var(--accent-2);
 }

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { keyStatus, PROVIDERS, providerInfo, type AiSettings } from '../ai/providers';
 import type { ConnectorState } from '../connector';
 import { ConnectorSetup, KeySetup } from './AiSetup';
+import { Logo } from './Logo';
 
 type Step = 'choose' | 'chat' | 'key' | 'done';
 
@@ -41,8 +42,8 @@ export function Onboarding({ userId, settings, onSettings, connector, onFinish }
   return (
     <div className="onb">
       <header className="onb-top">
-        <span className="onb-logo">
-          <span aria-hidden>◆</span> FretVision
+        <span>
+          <Logo />
         </span>
         <ol className="onb-progress" aria-label="Setup steps">
           <li className={step === 'choose' ? 'on' : 'past'}>Choose</li>
@@ -60,7 +61,7 @@ export function Onboarding({ userId, settings, onSettings, connector, onFinish }
             <h1>How should FretVision read your sheet music?</h1>
             <p className="onb-lede">
               An AI reads every note on the page so the hand can play it. Pick the way that suits you. You can add the other later, and the
-              built-in lessons and the shared library work without either.
+              built-in lessons and the community's songs work without either.
             </p>
             <div className="onb-choices">
               <button className="onb-choice" onClick={() => setStep('chat')}>
@@ -75,7 +76,7 @@ export function Onboarding({ userId, settings, onSettings, connector, onFinish }
               </button>
             </div>
             <button className="onb-later" onClick={finish}>
-              Not now, show me the lessons and the library
+              Not now, show me the lessons
             </button>
           </>
         )}
@@ -124,7 +125,7 @@ export function Onboarding({ userId, settings, onSettings, connector, onFinish }
                 ? `Send ${chatApp} a photo of any sheet with "Open this in FretVision". The link it replies with opens the lesson here.`
                 : keyWorks
                   ? 'Drop a photo or PDF of any sheet on the next page and press "Teach me this".'
-                  : 'The setup is under "How your music gets read" on the next page. Until then, try the built-in lessons or open a song from the library.'}
+                  : 'The setup is under "How your music gets read" on the next page. Until then, try the built-in lessons or open a song from the community.'}
             </p>
             <button className="btn-solid big" onClick={finish}>
               Go to FretVision

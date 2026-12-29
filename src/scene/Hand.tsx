@@ -3,7 +3,7 @@
 // Fingertip positions come from the choreography (choreo.ts), so every press lands exactly on the beat.
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Html } from '@react-three/drei';
+import { Label } from './Label';
 import * as THREE from 'three';
 import { FINGER_COLORS, pressX, stringZ } from '../engine/guitar';
 import { frame } from './frame';
@@ -137,7 +137,7 @@ export function Hand({ ghost, showLabels }: HandProps) {
           <mesh userData={{ stl: 'fingernails' }} ref={(m) => (nailRefs.current[f] = m)} geometry={nailGeo} material={nails[f]} />
           {showLabels && (
             <group ref={(g) => (labelRefs.current[f] = g)}>
-              <Html center zIndexRange={[5, 0]} style={{ pointerEvents: 'none' }}>
+              <Label center zIndexRange={[5, 0]} style={{ pointerEvents: 'none' }}>
                 <div
                   ref={(el) => {
                     labelEls.current[f] = el;
@@ -147,7 +147,7 @@ export function Hand({ ghost, showLabels }: HandProps) {
                 >
                   {f}
                 </div>
-              </Html>
+              </Label>
             </group>
           )}
         </group>

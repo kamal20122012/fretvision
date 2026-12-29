@@ -1,74 +1,12 @@
 /* Home (signed in), the "How your music gets read" panel, and the first-run onboarding.
-   Same materials as the landing page and the lesson screen: rosewood, spruce for actions and selection, nickel lines.
-   Status uses its own small set: green works, amber needs attention, red failed, grey not set up. */
-.home,
-.onb {
-  --spruce: #efe2c4;
-  --spruce-2: rgba(239, 226, 196, 0.64);
-  --wood-0: #160a07;
-  --wood-1: #1c0e0a;
-  --wood-2: #24130d;
-  --wood-3: #301a12;
-  --edge: rgba(239, 226, 196, 0.1);
-  --edge-2: rgba(239, 226, 196, 0.2);
-  --ok: #6fd98f;
-  --warn: #f0b85a;
-  --bad: #ff7f7f;
-  /* The old orange accent belonged to the ring finger; here the accent is spruce. */
-  --accent: #efe2c4;
-  --accent-2: #efe2c4;
-  --text: #efe2c4;
-  --muted: rgba(239, 226, 196, 0.64);
-}
-.home {
-  background: var(--wood-1);
-  padding: 32px clamp(20px, 4vw, 56px) 56px;
-}
-.home .logo {
-  font-stretch: 125%;
-  font-weight: 800;
-  font-size: 22px;
-}
-.home .logo-mark {
-  color: #ffb347;
-}
-.home .btn.primary {
-  background: var(--spruce);
-  color: var(--wood-1);
-  border-radius: 8px;
-}
-.home .btn {
-  border-radius: 8px;
-}
-.home .drop {
-  border-color: var(--edge-2);
-  background: var(--wood-0);
-  border-radius: 14px;
-}
-.home .drop-empty h2 {
-  font-stretch: 118%;
-  font-weight: 800;
-}
-.home .lib-item {
-  background: transparent;
-  border-color: var(--edge);
-  border-radius: 10px;
-}
-.home .lib-item:hover {
-  background: var(--wood-2);
-  transform: none;
-}
-.home .lib-item.demo b::before {
-  content: '';
-}
-
+   Colours are in styles.css. Status uses its own small set: green works, amber needs attention, red failed, grey not set up. */
 /* Shared bits */
 .dot {
   width: 9px;
   height: 9px;
   border-radius: 50%;
   flex: none;
-  background: rgba(239, 226, 196, 0.25);
+  background: rgba(16, 40, 45, 0.25);
 }
 .dot.good {
   background: var(--ok);
@@ -81,7 +19,7 @@
   background: var(--bad);
 }
 .dot.busy {
-  background: var(--spruce);
+  background: var(--ink);
   animation: dot-pulse 1.2s ease-in-out infinite;
 }
 @keyframes dot-pulse {
@@ -111,12 +49,12 @@
   cursor: pointer;
 }
 .btn-solid {
-  background: var(--spruce);
-  color: var(--wood-1);
-  border: 1px solid var(--spruce);
+  background: var(--ink);
+  color: var(--card);
+  border: 1px solid var(--ink);
 }
 .btn-solid:hover:not(:disabled) {
-  background: #fff7e6;
+  background: #28464d;
 }
 .btn-solid:disabled {
   opacity: 0.45;
@@ -129,17 +67,17 @@
 }
 .btn-quiet {
   background: transparent;
-  color: var(--spruce);
+  color: var(--ink);
   border: 1px solid var(--edge-2);
 }
 .btn-quiet:hover:not(:disabled) {
-  background: var(--wood-3);
+  background: var(--card-3);
 }
 .fine {
   margin: 0;
   font-size: 13px;
   line-height: 1.5;
-  color: var(--spruce-2);
+  color: var(--ink-2);
 }
 .msg {
   font-size: 14px;
@@ -147,7 +85,7 @@
   padding: 10px 12px;
   border-radius: 8px;
   border-left: 3px solid;
-  background: var(--wood-2);
+  background: var(--card-2);
 }
 .msg.good {
   border-color: var(--ok);
@@ -163,29 +101,29 @@
   font-weight: 700;
   padding: 2px 8px;
   border-radius: 999px;
-  background: var(--spruce);
-  color: var(--wood-1);
+  background: var(--ink);
+  color: var(--card);
 }
 .seg {
   display: inline-flex;
   padding: 3px;
   border-radius: 9px;
-  background: var(--wood-0);
+  background: var(--well);
   border: 1px solid var(--edge);
   align-self: flex-start;
 }
 .seg button {
   border: 0;
   background: none;
-  color: var(--spruce-2);
+  color: var(--ink-2);
   font-size: 14px;
   font-weight: 600;
   padding: 6px 14px;
   border-radius: 6px;
 }
 .seg button[aria-selected='true'] {
-  background: var(--spruce);
-  color: var(--wood-1);
+  background: var(--ink);
+  color: var(--card);
 }
 .field {
   display: flex;
@@ -202,16 +140,16 @@
   justify-content: space-between;
   font-size: 13px;
   font-weight: 600;
-  color: var(--spruce-2);
+  color: var(--ink-2);
 }
 .field a {
-  color: var(--spruce);
+  color: var(--ink);
   font-weight: 600;
 }
 .field em {
   font-style: normal;
   font-size: 13px;
-  color: var(--spruce-2);
+  color: var(--ink-2);
 }
 .field input,
 .field-row input {
@@ -221,14 +159,14 @@
   padding: 0 12px;
   border-radius: 8px;
   border: 1px solid var(--edge-2);
-  background: var(--wood-0);
-  color: var(--spruce);
+  background: var(--well);
+  color: var(--ink);
   font-size: 14px;
 }
 .field input:focus,
 .field-row input:focus {
   outline: none;
-  border-color: var(--spruce);
+  border-color: var(--ink);
 }
 .field-row {
   display: flex;
@@ -241,7 +179,7 @@
 }
 .home :focus-visible,
 .onb :focus-visible {
-  outline: 2px solid #4cc3ff;
+  outline: 2px solid #0b6fa4;
   outline-offset: 2px;
 }
 
@@ -249,7 +187,7 @@
 .ai-panel {
   border: 1px solid var(--edge);
   border-radius: 14px;
-  background: var(--wood-1);
+  background: var(--card);
   overflow: hidden;
 }
 .ai-panel.attention {
@@ -274,7 +212,7 @@
   border: 0;
   border-top: 1px solid var(--edge);
   background: none;
-  color: var(--spruce);
+  color: var(--ink);
   text-align: left;
 }
 .ai-title + .way,
@@ -283,7 +221,7 @@
 }
 .way:hover,
 .way.open {
-  background: var(--wood-2);
+  background: var(--card-2);
 }
 .way-text {
   display: flex;
@@ -296,7 +234,7 @@
 }
 .way-text span {
   font-size: 13px;
-  color: var(--spruce-2);
+  color: var(--ink-2);
 }
 .way-status {
   margin-left: auto;
@@ -306,7 +244,7 @@
 }
 .chev {
   flex: none;
-  color: var(--spruce-2);
+  color: var(--ink-2);
   transition: transform 0.15s;
 }
 [aria-expanded='true'] > .chev {
@@ -314,7 +252,7 @@
 }
 .way-body {
   padding: 4px 18px 20px;
-  background: var(--wood-2);
+  background: var(--card-2);
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -333,7 +271,7 @@
   border: 1px solid var(--edge);
   border-radius: 10px;
   overflow: hidden;
-  background: var(--wood-1);
+  background: var(--card);
 }
 .key-row + .key-row {
   border-top: 1px solid var(--edge);
@@ -346,11 +284,11 @@
   padding: 12px 14px;
   border: 0;
   background: none;
-  color: var(--spruce);
+  color: var(--ink);
   text-align: left;
 }
 .key-head:hover {
-  background: var(--wood-3);
+  background: var(--card-3);
 }
 .key-name {
   font-weight: 650;
@@ -359,11 +297,11 @@
 .key-status {
   margin-left: auto;
   font-size: 13px;
-  color: var(--spruce-2);
+  color: var(--ink-2);
   text-align: right;
 }
 .key-row.in-use .key-status {
-  color: var(--spruce);
+  color: var(--ink);
 }
 .key-body {
   padding: 4px 14px 16px 35px;
@@ -381,7 +319,7 @@
   font-size: 14px;
 }
 .remember input {
-  accent-color: var(--spruce);
+  accent-color: var(--ink);
   width: 16px;
   height: 16px;
 }
@@ -407,11 +345,11 @@
   padding: 8px 12px;
   border-radius: 8px;
   border: 1px solid var(--edge);
-  background: var(--wood-1);
+  background: var(--card);
   font-size: 13.5px;
 }
 .conn-status li span:last-child {
-  color: var(--spruce-2);
+  color: var(--ink-2);
 }
 .conn-status li.good {
   border-color: rgba(111, 217, 143, 0.4);
@@ -446,8 +384,8 @@
   place-items: center;
   font-size: 13px;
   font-weight: 800;
-  background: var(--spruce);
-  color: var(--wood-1);
+  background: var(--ink);
+  color: var(--card);
 }
 .steps > li::after {
   content: '';
@@ -468,7 +406,7 @@
   font-size: 15px;
 }
 .steps span {
-  color: var(--spruce-2);
+  color: var(--ink-2);
   max-width: 60ch;
 }
 .steps .btn-quiet {
@@ -478,8 +416,8 @@
 /* ---------- Onboarding ---------- */
 .onb {
   min-height: 100%;
-  background: radial-gradient(1100px 600px at 80% -10%, #3a2216 0%, transparent 60%), var(--wood-1);
-  color: var(--spruce);
+  background: var(--page);
+  color: var(--ink);
   display: flex;
   flex-direction: column;
 }
@@ -489,14 +427,6 @@
   gap: 24px;
   padding: 22px clamp(20px, 4vw, 56px);
 }
-.onb-logo {
-  font-stretch: 125%;
-  font-weight: 800;
-  font-size: 19px;
-}
-.onb-logo span {
-  color: #ffb347;
-}
 .onb-progress {
   list-style: none;
   display: flex;
@@ -505,7 +435,7 @@
   padding: 0;
   font-size: 13px;
   font-weight: 600;
-  color: var(--spruce-2);
+  color: var(--ink-2);
 }
 .onb-progress li {
   display: flex;
@@ -520,10 +450,10 @@
   margin-right: 6px;
 }
 .onb-progress li.on {
-  color: var(--spruce);
+  color: var(--ink);
 }
 .onb-progress li.past {
-  color: var(--spruce-2);
+  color: var(--ink-2);
   text-decoration: line-through;
   text-decoration-color: var(--edge-2);
 }
@@ -532,7 +462,7 @@
 .onb-later {
   background: none;
   border: 0;
-  color: var(--spruce-2);
+  color: var(--ink-2);
   font: inherit;
   font-size: 14px;
   padding: 6px 0;
@@ -540,7 +470,7 @@
 .onb-skip:hover,
 .onb-back:hover,
 .onb-later:hover {
-  color: var(--spruce);
+  color: var(--ink);
 }
 .onb-back {
   align-self: flex-start;
@@ -568,7 +498,7 @@
   margin: 0;
   font-size: 17px;
   line-height: 1.55;
-  color: var(--spruce-2);
+  color: var(--ink-2);
   max-width: 56ch;
 }
 .onb-choices {
@@ -585,14 +515,14 @@
   padding: 22px;
   border-radius: 14px;
   border: 1px solid var(--edge-2);
-  background: var(--wood-2);
-  color: var(--spruce);
+  background: var(--card-2);
+  color: var(--ink);
   font: inherit;
   transition: border-color 0.15s, background 0.15s;
 }
 .onb-choice:hover {
-  border-color: var(--spruce);
-  background: var(--wood-3);
+  border-color: var(--ink);
+  background: var(--card-3);
 }
 .onb-choice b {
   font-stretch: 112%;
@@ -602,7 +532,7 @@
 .onb-choice span {
   font-size: 15px;
   line-height: 1.5;
-  color: var(--spruce-2);
+  color: var(--ink-2);
 }
 .onb-choice em {
   margin-top: auto;
@@ -629,7 +559,7 @@
   align-items: center;
   gap: 10px;
   font-size: 14px;
-  color: var(--spruce-2);
+  color: var(--ink-2);
 }
 .onb .btn-solid.big {
   align-self: flex-start;
@@ -638,7 +568,7 @@
 .onb .keys {
   padding: 20px;
   border-radius: 14px;
-  background: var(--wood-2);
+  background: var(--card-2);
   border: 1px solid var(--edge);
 }
 
@@ -672,6 +602,6 @@
 }
 .field input:-webkit-autofill,
 .field-row input:-webkit-autofill {
-  -webkit-box-shadow: 0 0 0 40px var(--wood-0) inset;
-  -webkit-text-fill-color: var(--spruce);
+  -webkit-box-shadow: 0 0 0 40px var(--well) inset;
+  -webkit-text-fill-color: var(--ink);
 }

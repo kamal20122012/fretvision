@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useState } from 'react';
+import { lazy, StrictMode, Suspense, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/archivo/wdth.css';
 import './styles.css';
@@ -9,11 +9,14 @@ import type { RawSong, Song } from './types';
 import { prepareSong } from './engine/prepare';
 import { transport } from './audio/transport';
 import { Home } from './ui/Home';
-import { Landing } from './ui/Landing';
-import { Player } from './ui/Player';
 import { loadLibrary, saveToLibrary, setLibraryUser, updateLibraryRaw } from './store';
 import { AuthProvider, useAuthState } from './auth';
 import { fetchSong } from './library';
+
+// The 3D scene is most of the app's weight, and the signed-in home page doesn't need it.
+const Landing = lazy(() => import('./ui/Landing').then((m) => ({ default: m.Landing })));
+const loadPlayer = () => import('./ui/Player');
+const Player = lazy(() => loadPlayer().then((m) => ({ default: m.Player })));
 
 // A library link (/?song=<id>): from the library list, a shared link, or the MCP connector in Claude / ChatGPT.
 // It opens once the visitor is signed in.
@@ -105,13 +108,16 @@ function App() {
         </div>
       </div>
     );
+  void loadPlayer(); // have it ready for the first click
   return <Home key={auth.userId ?? "local"} onOpen={open} />;
 }
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AuthProvider>
-      <App />
+      <Suspense fallback={<div className="app-splash">Loading…</div>}>
+        <App />
+      </Suspense>
     </AuthProvider>
   </StrictMode>,
 );

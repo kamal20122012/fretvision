@@ -9,6 +9,7 @@ import { FINGER_COLORS, FINGER_NAMES } from '../engine/guitar';
 import { transport } from '../audio/transport';
 import { Stage, type StageOptions } from '../scene/Stage';
 import { AccountButton, useAuthState } from '../auth';
+import { Logo } from './Logo';
 
 interface Props {
   onOpen: (raw: RawSong, id: string) => void;
@@ -45,7 +46,7 @@ const STEPS = [
 
 const ACCOUNT = [
   { title: 'Your own sheets', text: 'Upload any tab or score and get a lesson from it.' },
-  { title: 'The shared library', text: 'Open songs other players have already read, and share yours.' },
+  { title: 'The community', text: 'Open songs other players have published. Yours stay private until you publish them.' },
   { title: 'Saved songs', text: 'Everything you read stays in your list, with your tempo fixes.' },
   { title: 'Your AI', text: 'Bring a Claude, OpenAI, Gemini or Bedrock key, or use your Claude or ChatGPT chat.' },
 ];
@@ -90,7 +91,7 @@ export function Landing({ onOpen, pendingSong }: Props) {
     <div className="lp">
       <header className="lp-nav">
         <a className="lp-logo" href="/">
-          <span aria-hidden>◆</span> FretVision
+          <Logo />
         </a>
         <nav>
           <button className="lp-link" onClick={() => demosRef.current?.scrollIntoView({ behavior: 'smooth' })}>
@@ -212,7 +213,7 @@ export function Landing({ onOpen, pendingSong }: Props) {
               </div>
             ))}
           </dl>
-          <button className="lp-btn lp-btn-ink lp-btn-big" onClick={auth.signUp}>
+          <button className="lp-btn lp-btn-big" onClick={auth.signUp}>
             Create a free account
           </button>
         </div>
@@ -220,7 +221,7 @@ export function Landing({ onOpen, pendingSong }: Props) {
 
       <footer className="lp-foot">
         <span className="lp-logo">
-          <span aria-hidden>◆</span> FretVision
+          <Logo />
         </span>
         <span>Sheet music in. A hand on the fretboard out.</span>
       </footer>

@@ -17,7 +17,7 @@ export const FINGER_COLORS: Record<number, string> = {
   1: '#4cc3ff',
   2: '#5fe08a',
   3: '#ffb347',
-  4: '#ff6b8b',
+  4: '#b993ff',
 };
 export const FINGER_NAMES = ['Open', 'Index', 'Middle', 'Ring', 'Pinky'];
 export const STRING_NAMES = ['', 'high E', 'B', 'G', 'D', 'A', 'low E'];

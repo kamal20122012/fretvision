@@ -8,7 +8,7 @@ import { bendText } from '../scene/Markers';
 import { fingerName, roman, shiftText } from './music';
 
 const LINE = 17;
-const TOP = 44;
+const TOP = 58;
 const PLAYHEAD = 0.26;
 
 export function TabView({ song, zoom }: { song: Song; zoom: number }) {
@@ -84,15 +84,19 @@ export function TabView({ song, zoom }: { song: Song; zoom: number }) {
           ))}
 
           {/* Position shifts: where the hand moves, and the finger that guides it */}
-          {song.shifts.map((s) => {
+          {song.shifts.map((s, i) => {
             const x = s.at * ppb + 12;
             const info = shiftText(s);
+            // Close together, the labels shorten to the position, then give way to the next one.
+            const room = Math.min((song.shifts[i + 1]?.at ?? Infinity) - s.at, s.at - (song.shifts[i - 1]?.at ?? -Infinity)) * ppb;
+            const guide = s.guide && room > 110 ? ` ${fingerName(s.guide.finger)} slides` : '';
+            if (room < 34 && i % 2) return null;
             return (
               <g key={`s${s.event}`} className="tab-shift">
                 <title>{`${info.head}: ${info.how}`}</title>
                 <text x={x} y={27} textAnchor="middle">
                   {s.to > s.from ? '↗' : '↘'} {roman(s.to)}
-                  {s.guide ? ` · ${fingerName(s.guide.finger)} slides` : ''}
+                  {guide}
                 </text>
               </g>
             );

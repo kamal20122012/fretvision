@@ -12,7 +12,7 @@ export interface LibraryEntry {
   raw: RawSong;
   demo?: boolean;
   sourceHash?: string; // SHA-256 of the pages it was read from
-  sharedId?: string; // its id in the shared library, once shared (or found there)
+  sharedId?: string; // its id on the server: this entry is then a copy that opens faster and keeps tempo fixes
 }
 
 const LEGACY_KEY = 'fretvision.library.v1';
@@ -36,10 +36,29 @@ export function loadLibrary(): LibraryEntry[] {
   }
 }
 
+/** Songs with a sharedId are copies of ones kept on the server, so they make way first when space runs out. A song
+ * that exists only in this browser is never dropped to make room. */
+function write(list: LibraryEntry[]) {
+  const dropOne = () => {
+    const i = list.findLastIndex((e) => e.sharedId);
+    if (i <= 0) return false;
+    list.splice(i, 1);
+    return true;
+  };
+  while (list.length > 50 && dropOne());
+  for (;;) {
+    try {
+      return localStorage.setItem(KEY, JSON.stringify(list));
+    } catch (e) {
+      if (!dropOne()) throw e;
+    }
+  }
+}
+
 export function saveToLibrary(entry: LibraryEntry) {
   const list = loadLibrary().filter((e) => e.id !== entry.id);
   list.unshift(entry);
-  localStorage.setItem(KEY, JSON.stringify(list.slice(0, 50)));
+  write(list);
 }
 
 export function updateLibraryRaw(id: string, raw: RawSong) {
