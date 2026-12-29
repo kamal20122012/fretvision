@@ -45,6 +45,11 @@ export class GuitarSynth {
     });
   }
 
+  /** The song's open strings, low E first, capo included. */
+  setTuning(midi: number[]) {
+    void this.loaded.then(() => this.strings?.port.postMessage([{ k: 'open', at: 0, midi }] satisfies StringEvent[]));
+  }
+
   setVolume(v: number) {
     this.out.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02);
   }

@@ -1,18 +1,24 @@
 // Home for signed-in users: carry on with the last song, read a new sheet, and the song lists (Songs.tsx).
 // Signed-out visitors get Landing.tsx instead.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { RawSong } from '../types';
 import { loadLibrary, saveToLibrary, updateLibraryEntry } from '../store';
 import { AccountButton, useAuthState } from '../auth';
 import { fetchSong, findBySource, hashFiles, saveSong, type SongSummary } from '../library';
 import { Logo } from './Logo';
-import { TabStrip } from './Riff';
 import { Songs } from './Songs';
 import { keyStatus, loadAiSettings, providerInfo } from '../ai/providers';
 import type { Progress } from '../ai/transcribe';
 import { AiPanel, type AiSection, type ReadMode } from './AiPanel';
 import { Onboarding, onboardingDone } from './Onboarding';
 import { useConnector } from '../connector';
+import { DEMOS } from '../demos';
+import { prepareSong } from '../engine/prepare';
+import { transport } from '../audio/transport';
+import type { StageOptions } from '../scene/Stage';
+
+const Desk = lazy(() => import('./Desk').then((m) => ({ default: m.Desk })));
+const HOME_OPTIONS: StageOptions = { camera: 'page', ghostHand: false, showHand: true, fingerNumbers: true, showPick: false, fretNumbers: false };
 
 interface Props {
   onOpen: (raw: RawSong, id: string) => void;
@@ -25,6 +31,12 @@ type Status =
 
 export function Home({ onOpen }: Props) {
   const [last] = useState(() => loadLibrary()[0]); // the list is kept most recent first
+  const onDesk = useMemo(() => prepareSong(last?.raw ?? DEMOS[0], 'on-desk'), [last]);
+  const resume = () => (last ? onOpen(last.raw, last.id) : onOpen(DEMOS[0], 'demo-0'));
+  useEffect(() => {
+    transport.startPreview(onDesk, 0.5);
+    return () => transport.stopPreview();
+  }, [onDesk]);
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
   const [files, setFiles] = useState<File[]>([]);
   const [hint, setHint] = useState('');
@@ -140,54 +152,58 @@ export function Home({ onOpen }: Props) {
     return <Onboarding userId={auth.userId} settings={ai} onSettings={setAi} connector={connector} onFinish={() => setOnboarding(false)} />;
   }
 
+  const adding = files.length > 0;
   return (
-    <div className="home">
-      <header className="home-head">
+    <div
+      className={`home ${dragging ? 'dragging' : ''}`}
+      onDragOver={(e) => {
+        e.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setDragging(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDragging(false);
+        addFiles(e.dataTransfer.files);
+      }}
+    >
+      <header className="top">
         <Logo />
         <AccountButton />
       </header>
 
-      <div className={`desk ${last && !files.length ? '' : 'single'}`}>
-        {last && !files.length && (
-          <button className="resume" onClick={() => onOpen(last.raw, last.id)}>
-            <TabStrip raw={last.raw} />
-            <span className="resume-row">
-              <span className="resume-name">
-                <b>{last.title}</b>
-                {last.artist && <span>{last.artist}</span>}
-              </span>
-              <span className="resume-go">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-                  <path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l10.6-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14z" />
-                </svg>
-                Keep practising
-              </span>
-            </span>
-          </button>
-        )}
-        <section
-          className={`drop ${dragging ? 'dragging' : ''} ${files.length ? 'has-files' : ''}`}
-          onDragOver={(e) => {
-            e.preventDefault();
-            setDragging(true);
-          }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setDragging(false);
-            addFiles(e.dataTransfer.files);
-          }}
-          onClick={() => !files.length && input.current?.click()}
-        >
-          <input ref={input} type="file" multiple accept="image/*,.heic,.heif,application/pdf" hidden onChange={(e) => addFiles(e.target.files)} />
-          {!files.length ? (
-            <div className="drop-empty">
-              <h2>Learn a new song</h2>
-              <p>Drop a photo or PDF of any tab, score or chord chart. Phone photos work, up to 8 pages. Only you will see it.</p>
-              <button className="btn-solid big">Choose files</button>
+      {!adding && (
+        <section className="open-song">
+          <Suspense fallback={<div className="desk" />}>
+            <Desk song={onDesk} options={HOME_OPTIONS} onTap={resume} quiet />
+          </Suspense>
+          <div className="hero-copy">
+            <h1>{last ? last.title : 'Every number is a place.'}</h1>
+            <p>{last ? last.artist || 'The last song you opened.' : 'This is an exercise. Add a page of your own and the hand will play that instead.'}</p>
+            <div className="actions">
+              {last ? (
+                <button className="go" onClick={resume}>
+                  Keep practising
+                </button>
+              ) : (
+                <button className="go" onClick={() => input.current?.click()}>
+                  Add sheet music
+                </button>
+              )}
+              <button className="word" onClick={last ? () => input.current?.click() : resume}>
+                {last ? 'Add sheet music' : 'Try the exercise'}
+              </button>
             </div>
-          ) : (
-            <div className="drop-files" onClick={(e) => e.stopPropagation()}>
+          </div>
+        </section>
+      )}
+      {!adding && status.kind === 'error' && <p className="error">{status.message}</p>}
+      {dragging && <div className="drop-here">Drop the pages here</div>}
+          <input ref={input} type="file" multiple accept="image/*,.heic,.heif,application/pdf" hidden onChange={(e) => addFiles(e.target.files)} />
+          {adding && (
+            <section className="pages">
+              <h1>{files.length === 1 ? 'Is this the whole song?' : `${files.length} pages, in order?`}</h1>
+              <p>Up to 8 pages. Only you will see them.</p>
               <div className="thumbs">
                 {previews.map((p, i) => (
                   <div key={i} className="thumb">
@@ -242,23 +258,21 @@ export function Home({ onOpen }: Props) {
                 </div>
               ) : (
                 <div className="drop-actions">
-                  <button className="btn-solid big" onClick={() => transcribe()}>
+                  <button className="go" onClick={() => transcribe()}>
                     Teach me this
                   </button>
-                  <button className="btn-quiet" onClick={() => setFiles([])}>
-                    Clear
+                  <button className="word" onClick={() => setFiles([])}>
+                    Never mind
                   </button>
                 </div>
               )}
               {status.kind === 'error' && <div className="error">{status.message}</div>}
-            </div>
+            </section>
           )}
-        </section>
-      </div>
 
       <Songs onOpen={onOpen} />
 
-        <AiPanel
+      <AiPanel
           settings={ai}
           onChange={setAi}
           mode={mode}

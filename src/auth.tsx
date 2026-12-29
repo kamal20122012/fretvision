@@ -48,7 +48,7 @@ function Bridge({ children }: { children: ReactNode }) {
 export function AuthProvider({ children }: { children: ReactNode }) {
   if (!PUBLISHABLE_KEY) return <>{children}</>;
   return (
-    <ClerkProvider publishableKey={PUBLISHABLE_KEY} appearance={{ variables: { colorPrimary: '#cf3524' } }}>
+    <ClerkProvider publishableKey={PUBLISHABLE_KEY} appearance={{ variables: { colorPrimary: '#2438e0' } }}>
       <Bridge>{children}</Bridge>
     </ClerkProvider>
   );
@@ -62,7 +62,7 @@ export function AccountButton() {
     <UserButton />
   ) : (
     <SignInButton mode="modal">
-      <button className="btn primary small-btn">Sign in</button>
+      <button className="text-button">Sign in</button>
     </SignInButton>
   );
 }

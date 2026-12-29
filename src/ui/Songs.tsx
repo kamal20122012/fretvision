@@ -5,7 +5,6 @@ import { DEMOS } from '../demos';
 import { useAuthState } from '../auth';
 import { deleteSong, fetchSong, libraryUsage, saveSong, searchLibrary, setVisibility, type SongSummary, type Usage } from '../library';
 import { loadLibrary, removeFromLibrary, saveToLibrary, updateLibraryEntry, type LibraryEntry } from '../store';
-import { riffOf } from './Riff';
 import { DeleteButton, SongRow, Visibility } from './SongRow';
 
 type Tab = 'mine' | 'community' | 'exercises';
@@ -151,13 +150,13 @@ export function Songs({ onOpen }: { onOpen: (raw: RawSong, id: string) => void }
           {q
             ? `Nothing matches “${q}”.`
             : tab === 'mine'
-              ? 'Songs you add show up here, and only you can see them. Add a photo of some music above, or start with an exercise.'
+              ? 'Songs you add show up here, and only you can see them. Add your first page, or start with an exercise.'
               : 'Nobody has published a song yet. Publish one of yours from My songs.'}
         </p>
       )}
 
       <ul className="song-list">
-        {tab === 'exercises' && DEMOS.map((d, i) => <SongRow key={i} title={d.title} detail={EXERCISES[i]} riff={riffOf(d)} onOpen={() => onOpen(d, `demo-${i}`)} />)}
+        {tab === 'exercises' && DEMOS.map((d, i) => <SongRow key={i} title={d.title} detail={EXERCISES[i]} opening={d} onOpen={() => onOpen(d, `demo-${i}`)} />)}
 
         {onlyHere.map((e) => (
           <SongRow
@@ -165,7 +164,7 @@ export function Songs({ onOpen }: { onOpen: (raw: RawSong, id: string) => void }
             title={e.title}
             artist={e.artist}
             detail={bars(e.raw.notes.reduce((m, n) => Math.max(m, n.measure), 0))}
-            riff={riffOf(e.raw)}
+            opening={e.raw}
             onOpen={() => {
               saveToLibrary(e);
               onOpen(e.raw, e.id);
@@ -173,7 +172,7 @@ export function Songs({ onOpen }: { onOpen: (raw: RawSong, id: string) => void }
             note={rows[e.id]?.message}
           >
             <span className="who">Only in this browser</span>
-            <button className="btn-quiet" disabled={rows[e.id]?.busy} onClick={() => keep(e)}>
+            <button className="word" disabled={rows[e.id]?.busy} onClick={() => keep(e)}>
               Save to my account
             </button>
             <DeleteButton
@@ -195,7 +194,7 @@ export function Songs({ onOpen }: { onOpen: (raw: RawSong, id: string) => void }
                 title={s.title}
                 artist={s.artist}
                 detail={bars(s.measures)}
-                riff={s.riff}
+                opening={s.opening}
                 onOpen={() => open(s)}
                 note={
                   st.similar ? (

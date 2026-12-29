@@ -1,5 +1,6 @@
 // Small helpers for talking about tempo, time and hand moves the way a teacher would.
-import type { Finger, Shift, Song, TempoUnit } from '../types';
+import type { Finger, Note, Shift, Song, TempoUnit } from '../types';
+import type { Slur } from '../engine/expression';
 import { FINGER_NAMES, STRING_NAMES } from '../engine/guitar';
 
 export const UNIT_SYMBOL: Record<TempoUnit, string> = { quarter: '♩', dotted_quarter: '♩.', eighth: '♪', half: '𝅗𝅥' };
@@ -49,4 +50,35 @@ export function roman(n: number) {
   let out = '';
   for (const [v, r] of map) while (n >= v) (out += r), (n -= v);
   return out;
+}
+
+export function bendText(b: number) {
+  if (b <= 0.6) return '¼';
+  if (b <= 1.2) return '½';
+  if (b <= 2.2) return 'full';
+  return `${(b / 2).toFixed(1)}×`;
+}
+
+/** What the hand is about to do with a note, in the words a teacher would call out. Null for a plain note. */
+export function moveName(n: Note, slur?: Slur | null): string | null {
+  if (slur) return { hammer: 'Hammer on', pull: 'Pull off', slide: `Slide ${n.fret > slur.from.fret ? 'up' : 'down'}` }[slur.kind];
+  const far = { '¼': 'Quarter bend', '½': 'Half bend', full: 'Full bend' }[bendText(n.bend)] ?? 'Big bend';
+  switch (n.technique) {
+    case 'bend':
+      return far;
+    case 'bend_release':
+      return `${far}, then release`;
+    case 'prebend_release':
+      return 'Pre-bend, then release';
+    case 'vibrato':
+      return 'Vibrato';
+    case 'palm_mute':
+      return 'Palm mute';
+    case 'harmonic':
+      return 'Harmonic';
+    case 'dead_note':
+      return 'Dead note';
+    default:
+      return null;
+  }
 }

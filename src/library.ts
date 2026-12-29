@@ -13,7 +13,7 @@ export interface SongSummary {
   created_at: string;
   mine: boolean;
   visibility: 'private' | 'public';
-  riff: [number, number][];
+  opening: Pick<RawSong, 'notes' | 'time_signature' | 'tuning' | 'capo'>;
 }
 
 export type SaveResult =

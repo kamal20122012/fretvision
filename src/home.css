@@ -10,7 +10,6 @@
 }
 .dot.good {
   background: var(--ok);
-  box-shadow: 0 0 0 3px rgba(111, 217, 143, 0.16);
 }
 .dot.warn {
   background: var(--warn);
@@ -54,7 +53,7 @@
   border: 1px solid var(--ink);
 }
 .btn-solid:hover:not(:disabled) {
-  background: #28464d;
+  background: var(--ink-blue);
 }
 .btn-solid:disabled {
   opacity: 0.45;
@@ -179,26 +178,20 @@
 }
 .home :focus-visible,
 .onb :focus-visible {
-  outline: 2px solid #0b6fa4;
+  outline: 2px solid var(--ink-blue);
   outline-offset: 2px;
 }
 
 /* ---------- How your music gets read ---------- */
 .ai-panel {
-  border: 1px solid var(--edge);
-  border-radius: 14px;
-  background: var(--card);
-  overflow: hidden;
-}
-.ai-panel.attention {
-  border-color: var(--warn);
+  border-top: 1px solid var(--print);
 }
 .ai-title {
   margin: 0;
-  padding: 16px 18px 6px;
-  font-stretch: 118%;
-  font-size: 18px;
-  font-weight: 800;
+  padding: 20px 0 8px;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 .ai-panel > .msg {
   margin: 8px 18px;
@@ -208,7 +201,7 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 14px 18px;
+  padding: 16px 0;
   border: 0;
   border-top: 1px solid var(--edge);
   background: none;
@@ -219,9 +212,8 @@
 .ai-panel > .msg + .way {
   border-top: 0;
 }
-.way:hover,
-.way.open {
-  background: var(--card-2);
+.way:hover b {
+  color: var(--ink-blue);
 }
 .way-text {
   display: flex;
@@ -251,8 +243,8 @@
   transform: rotate(180deg);
 }
 .way-body {
-  padding: 4px 18px 20px;
-  background: var(--card-2);
+  padding: 4px 0 24px;
+  max-width: 760px;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -383,7 +375,7 @@
   display: grid;
   place-items: center;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 620;
   background: var(--ink);
   color: var(--card);
 }
@@ -487,8 +479,7 @@
 }
 .onb h1 {
   margin: 0;
-  font-stretch: 125%;
-  font-weight: 800;
+  font-weight: 620;
   font-size: clamp(32px, 4.4vw, 54px);
   line-height: 1;
   letter-spacing: -0.02em;
@@ -525,7 +516,6 @@
   background: var(--card-3);
 }
 .onb-choice b {
-  font-stretch: 112%;
   font-size: 20px;
   font-weight: 750;
 }

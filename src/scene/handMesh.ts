@@ -13,12 +13,15 @@ import { FINGERS, THUMB, type FingerPose, type PalmFrame } from './rig';
 export const PALM_BONE = 0;
 export const fingerBone = (f: number, j: number) => 1 + (f - 1) * 3 + j; // f 1..4, j 0..2
 export const thumbBone = (j: number) => 13 + j;
-const NUM_BONES = 16;
+const FOREARM_BONE = 16;
+const NUM_BONES = 17;
 
 // Where the thumb's first bone starts in the palm frame (matches rig.ts stepRig's cmc).
 const THUMB_CMC = new THREE.Vector3(-3.3, -5.4, 1.1);
 
-const RING = 22; // vertices around a cross-section
+const WRIST_Y = -10.6;
+
+const RING = 40; // vertices around a cross-section
 
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -43,6 +46,7 @@ interface Builder {
   pos: number[];
   skinIndex: number[];
   skinWeight: number[];
+  tip: number[]; // finger number + how close to the fingertip (0..1), 0 elsewhere
   index: number[];
 }
 
@@ -63,10 +67,11 @@ function pushWeights(b: Builder, w: [number, number][]) {
 }
 
 /** Loft rings along +y. `ring(i)` returns the ring's vertices and weights; consecutive rings are stitched. */
-function loft(b: Builder, rings: { p: THREE.Vector3; w: [number, number][] }[][], capStart: boolean, capEnd: boolean) {
+function loft(b: Builder, rings: { p: THREE.Vector3; w: [number, number][] }[][], capStart: boolean, capEnd: boolean, tipOf: (ring: number) => number = () => 0) {
   const base = b.pos.length / 3;
-  for (const r of rings)
+  for (const [i, r] of rings.entries())
     for (const v of r) {
+      b.tip.push(tipOf(i));
       b.pos.push(v.p.x, v.p.y, v.p.z);
       pushWeights(b, v.w);
     }
@@ -83,6 +88,7 @@ function loft(b: Builder, rings: { p: THREE.Vector3; w: [number, number][] }[][]
     const r = rings[ri];
     const centre = r.reduce((acc, v) => acc.add(v.p), new THREE.Vector3()).divideScalar(n);
     const ci = b.pos.length / 3;
+    b.tip.push(tipOf(ri));
     b.pos.push(centre.x, centre.y, centre.z);
     pushWeights(b, r[0].w.map(([i, x]) => [i, x]));
     for (let k = 0; k < n; k++) {
@@ -109,16 +115,17 @@ function buildFinger(b: Builder, f: number) {
     [-1.6, R0 * 0.95],
     [-0.3, R0 * 1.06],
     [0.15, R0 * 1.04],
-    [L1 * 0.5, R0 * 0.9],
-    [j1, R1 * 1.07],
-    [j1 + L2 * 0.5, R1 * 0.9],
-    [j2, R2 * 1.04],
-    [j2 + L3 * 0.55, R2 * 1.0],
+    [L1 * 0.5, R0 * 0.82],
+    [j1, R1 * 1.03],
+    [j1 + L2 * 0.5, R1 * 0.83],
+    [j2, R2 * 0.99],
+    [j2 + L3 * 0.35, R2 * 0.95],
+    [j2 + L3 * 0.7, R2 * 0.99],
     [end, tipR],
   ];
   const rings: { p: THREE.Vector3; w: [number, number][] }[][] = [];
   const samples: number[] = [];
-  for (let s = -1.6; s < end; s += 0.14) samples.push(s);
+  for (let s = -1.6; s < end; s += s > j2 ? 0.06 : 0.1) samples.push(s);
   // Rounded tip: rings converge on a hemisphere past the pad centre.
   for (let k = 0; k <= 8; k++) samples.push(end + tipR * Math.sin((k / 8) * (Math.PI / 2)) * 0.999);
   for (const s of samples) {
@@ -144,16 +151,25 @@ function buildFinger(b: Builder, f: number) {
     for (let k = 0; k < RING; k++) {
       const a = (k / RING) * Math.PI * 2;
       const [cx, cz] = se(Math.cos(a), Math.sin(a));
-      const wide = 0.93 + 0.03 * (1 - distalK); // knuckles are ~1.8 cm apart: neighbours touch, never merge
+      // Knuckles are ~1.8 cm apart: neighbours touch, never merge. The fingertip narrows towards its end.
+      const wide = 0.96 - 0.03 * distalK - 0.1 * smooth(j2 + L3 * 0.5, end + tipR * 0.6, s);
       const depth = cz > 0 ? 0.96 + 0.1 * distalK : 0.94 - 0.14 * distalK;
+      // The back of the finger: a nail set into the tip, and the folds of skin over the two joints.
+      let relief = 0;
+      if (cz < 0) {
+        const nail = ((s - (end - 0.32)) / 0.62) ** 4 + (cx / 0.74) ** 4;
+        relief = 0.045 * (1 - smooth(0.82, 1, nail)) - 0.05 * Math.exp(-(((nail - 1.12) / 0.16) ** 2));
+        const fold = (at: number, size: number) => size * Math.cos((s - at) * 15) * Math.exp(-(((s - at) / 0.42) ** 2)) * smooth(0.95, 0.5, Math.abs(cx));
+        relief -= fold(j1, 0.03) + fold(j2, 0.018);
+      }
       ring.push({
-        p: new THREE.Vector3(K.x + cx * r * wide, K.y + s, K.z + cz * r * depth - (tipK > 0 ? 0 : 0.04 * distalK * r)),
+        p: new THREE.Vector3(K.x + cx * r * wide, K.y + s, K.z + cz * r * depth - relief - (tipK > 0 ? 0 : 0.04 * distalK * r)),
         w: weights,
       });
     }
     rings.push(ring);
   }
-  loft(b, rings, true, true);
+  loft(b, rings, true, true, (i) => f + 0.999 * smooth(end - 1.5, end - 0.1, samples[i]));
 }
 
 function buildThumb(b: Builder) {
@@ -165,8 +181,8 @@ function buildThumb(b: Builder) {
     [-0.6, R0 * 1.25],
     [L1 * 0.35, R0 * 1.3], // thenar mass around the first bone
     [L1, R1 * 1.08],
-    [L1 + L2 * 0.5, R1 * 0.92],
-    [L1 + L2, R2 * 1.05],
+    [L1 + L2 * 0.5, R1 * 0.86],
+    [L1 + L2, R2 * 1.02],
     [L1 + L2 + L3 * 0.5, R2 * 1.02],
     [end, tipR],
   ];
@@ -201,10 +217,10 @@ function buildPalm(b: Builder) {
   // Knuckle positions along x, for sharing the top of the palm with each finger (webbing).
   const kx = [1, 2, 3, 4].map((f) => FINGERS[f].off[0]);
   const rings: { p: THREE.Vector3; w: [number, number][] }[][] = [];
-  for (let y = -12.2; y <= 0.45; y += 0.3) {
+  for (let y = -30; y <= 0.45; y += y < -13 ? 0.8 : 0.3) {
     // Width across the knuckles narrows towards the wrist; thickest through the heel of the hand.
-    const halfW = profile([[-12.2, 0.5], [-11.6, 1.9], [-10.4, 2.5], [-8.6, 2.9], [-6, 3.7], [-2, 3.85], [0, 3.7], [0.45, 3.3]], y);
-    const halfD = profile([[-12.2, 0.5], [-11.6, 1.7], [-10.4, 1.9], [-8.6, 1.6], [-6.5, 1.55], [-3, 1.25], [-0.6, 0.95], [0.45, 0.7]], y);
+    const halfW = profile([[-30, 4.1], [-20, 3.5], [-14, 2.7], [-11.5, 2.55], [-9.5, 2.8], [-6, 3.7], [-2, 3.7], [0, 3.2], [0.45, 2.7]], y);
+    const halfD = profile([[-30, 3.6], [-20, 2.8], [-14, 1.95], [-11.5, 1.75], [-8.8, 1.7], [-6.5, 1.55], [-3, 1.25], [-0.6, 0.95], [0.45, 0.7]], y);
     const cz = profile([[-10.4, -0.1], [-6, -0.25], [0, -0.15], [0.45, -0.05]], y);
     const cx = profile([[-10.4, 0.3], [-6, 0.1], [0, -0.05]], y);
     // The pinky side of the knuckle line sits lower: let the top edge follow it.
@@ -216,8 +232,9 @@ function buildPalm(b: Builder) {
       const yy = y + (y > -1.5 ? Math.min(0, -0.32 * Math.max(0, x - 0.8)) * smooth(-1.5, 0.45, y) : 0);
       const z = cz + ez * halfD * (ez > 0 ? 1.05 : 0.95);
       // Webbing: the top of the palm moves with the nearest fingers' first bones.
-      const share = smooth(-2.2, 0.45, y) * 0.6;
-      const weights: [number, number][] = [[PALM_BONE, 1 - share]];
+      const share = smooth(-2.2, 0.45, y) * 0.3;
+      const arm = 1 - smooth(-12.8, -9, y);
+      const weights: [number, number][] = [[PALM_BONE, (1 - share) * (1 - arm)], [FOREARM_BONE, arm]];
       if (share > 0) {
         const g = kx.map((k2) => Math.exp(-(((x - k2) / 0.95) ** 2)));
         const sum = g.reduce((s, v) => s + v, 0) || 1;
@@ -238,12 +255,13 @@ function bindPositions(): THREE.Vector3[] {
     const [L1, L2] = FINGERS[f].L;
     out.push(K.clone(), K.clone().add(new THREE.Vector3(0, L1, 0)), K.clone().add(new THREE.Vector3(0, L1 + L2, 0)));
   }
-  out.push(THUMB_CMC.clone(), THUMB_CMC.clone().add(new THREE.Vector3(0, THUMB.L[0], 0)), THUMB_CMC.clone().add(new THREE.Vector3(0, THUMB.L[0] + THUMB.L[1], 0)));
+  const thumb = [THUMB_CMC.clone(), THUMB_CMC.clone().add(new THREE.Vector3(0, THUMB.L[0], 0)), THUMB_CMC.clone().add(new THREE.Vector3(0, THUMB.L[0] + THUMB.L[1], 0))];
+  out.push(...thumb, new THREE.Vector3(0, WRIST_Y, 0));
   return out;
 }
 
 export function createHandMesh(material: THREE.Material) {
-  const b: Builder = { pos: [], skinIndex: [], skinWeight: [], index: [] };
+  const b: Builder = { pos: [], skinIndex: [], skinWeight: [], tip: [], index: [] };
   buildPalm(b);
   for (let f = 1; f <= 4; f++) buildFinger(b, f);
   buildThumb(b);
@@ -251,6 +269,7 @@ export function createHandMesh(material: THREE.Material) {
   geo.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
   geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(b.skinIndex, 4));
   geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(b.skinWeight, 4));
+  geo.setAttribute('aTip', new THREE.Float32BufferAttribute(b.tip, 1));
   geo.setIndex(b.index);
   geo.computeVertexNormals();
 
@@ -274,6 +293,7 @@ export function createHandMesh(material: THREE.Material) {
 const _x = new THREE.Vector3();
 const _y = new THREE.Vector3();
 const _z = new THREE.Vector3();
+const _w = new THREE.Vector3();
 const _m = new THREE.Matrix4();
 
 function setBone(bone: THREE.Bone, at: THREE.Vector3, x: THREE.Vector3, y: THREE.Vector3, z: THREE.Vector3) {
@@ -289,6 +309,12 @@ export function poseHand(
   thumb: { cmc: THREE.Vector3; mcp: THREE.Vector3; ip: THREE.Vector3; tip: THREE.Vector3 },
 ) {
   setBone(bones[PALM_BONE], fr.c, fr.a, fr.f, fr.n);
+  // The forearm leaves the wrist bent towards the player, so it comes in from the bottom of the picture.
+  _w.copy(fr.c).addScaledVector(fr.f, WRIST_Y);
+  _y.copy(fr.f).multiplyScalar(15).addScaledVector(fr.n, 3).add(_z.set(-3, 1, -11)).normalize();
+  _z.copy(fr.n).addScaledVector(_y, -fr.n.dot(_y)).normalize();
+  _x.crossVectors(_y, _z);
+  setBone(bones[FOREARM_BONE], _w, _x, _y, _z);
   for (let f = 1; f <= 4; f++) {
     const fp = fingers[f];
     if (!fp) continue;

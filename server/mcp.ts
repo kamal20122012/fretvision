@@ -42,7 +42,7 @@ const link = (appUrl: string, s: SongSummary) => `${appUrl}/?song=${s.id}`;
 const describe = (appUrl: string, s: SongSummary) =>
   `- "${s.title}"${s.artist ? ` by ${s.artist}` : ''}: ${s.notes} notes, ${s.measures} measures, ${s.mine ? (s.visibility === 'public' ? 'theirs, published' : 'theirs, private') : 'from the community'}. ${link(appUrl, s)}`;
 /** What a chat gets to see of a song. */
-const brief = (appUrl: string, { riff: _riff, ...s }: SongSummary) => ({ ...s, url: link(appUrl, s as SongSummary) });
+const brief = (appUrl: string, { opening: _opening, ...s }: SongSummary) => ({ ...s, url: link(appUrl, s as SongSummary) });
 const userOf = (extra: { authInfo?: AuthInfo }) => (isClerkAuthInfo(extra.authInfo) ? extra.authInfo.extra.userId : null);
 
 function buildServer(appUrl: string) {

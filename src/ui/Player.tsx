@@ -1,60 +1,31 @@
-// The practice screen. Left: the lesson (what to do now, then the sections). Centre: the 3D stage over the scrolling tab.
-// Bottom: the transport. Camera angles sit in the top bar; the rest of the view settings are in a menu.
-import { useEffect, useRef, useState } from 'react';
-import type { Song } from '../types';
+// The lesson: the desk, one sentence, and a few words to press.
+import { useEffect, useState } from 'react';
+import type { RawSong, Song } from '../types';
 import { transport } from '../audio/transport';
-import { Stage, type CameraPreset, type StageOptions } from '../scene/Stage';
-import { TabView } from './TabView';
-import { TransportBar } from './TransportBar';
-import { CameraSwitch, CoachCard, CountIn, FingerKey, SectionsPanel, ViewMenu } from './Panels';
-import { tuningName } from '../engine/guitar';
-import type { RawSong, TempoUnit } from '../types';
-import { UNIT_SYMBOL, tempoText } from './music';
+import { CAMERA_PRESETS, type CameraPreset, type StageOptions } from '../scene/Stage';
+import { useBeat, useTransport } from '../store';
+import { Desk, DESK_OPTIONS } from './Desk';
+import { CountIn, Say } from './Say';
+import { SongLine } from './SongLine';
+import { More } from './More';
 
-const OPTS_KEY = 'fretvision.view.v1';
-const DEFAULT_OPTS: StageOptions = {
-  camera: 'tab',
-  follow: true,
-  ghostHand: false,
-  showHand: true,
-  fingerLabels: true,
-  showPick: true,
-  fretNumbers: true,
-};
+const OPTS_KEY = 'fretvision.view.v2';
+const CAMERAS = Object.keys(CAMERA_PRESETS) as CameraPreset[];
 
-function TempoChip({ song, onUpdate }: { song: Song; onUpdate: (raw: RawSong) => void }) {
-  const [open, setOpen] = useState(false);
-  const compound = Math.abs(song.pulse - song.click * 3) < 1e-6;
-  const units: TempoUnit[] = compound ? ['dotted_quarter', 'eighth', 'quarter'] : ['quarter', 'half', 'eighth'];
-  const scale = song.raw.tempo_scale || 1;
-  const set = (patch: Partial<RawSong>) => onUpdate({ ...song.raw, ...patch });
-  const quarter = Math.round(song.tempo);
+function toggleLoop(song: Song) {
+  if (transport.state.loop) return transport.setLoop(null);
+  const b = Math.max(0, transport.getBeat());
+  const s = song.sections.find((x) => b >= x.start && b < x.end);
+  // A whole song in one section isn't worth looping: take the bar instead.
+  const bar = Math.min(song.measures - 1, Math.floor(b / song.beatsPerMeasure + 1e-6)) * song.beatsPerMeasure;
+  transport.setLoop(s && s.end - s.start < song.length - 1e-3 ? { a: s.start, b: s.end } : { a: bar, b: bar + song.beatsPerMeasure });
+}
+
+function Bar({ song }: { song: Song }) {
+  const beat = useBeat(100);
   return (
-    <span className="tempo-wrap">
-      <button className="tempo-chip" title="Tempo: click to correct it" onClick={() => setOpen((o) => !o)}>
-        {tempoText(song)}
-      </button>
-      {open && (
-        <div className="tempo-pop" onMouseLeave={() => setOpen(false)}>
-          <div className="tempo-pop-title">The page says {song.raw.tempo}. It counts…</div>
-          <div className="tempo-units">
-            {units.map((u) => (
-              <button key={u} className={song.tempoMark.unit === u ? 'on' : ''} onClick={() => set({ tempo_unit: u })}>
-                {UNIT_SYMBOL[u]} = {Math.round(song.raw.tempo * scale)}
-              </button>
-            ))}
-          </div>
-          <div className="tempo-units">
-            <button onClick={() => set({ tempo_scale: scale / 2 })}>Half as fast</button>
-            <button onClick={() => set({ tempo_scale: scale * 2 })}>Twice as fast</button>
-            {scale !== 1 && <button onClick={() => set({ tempo_scale: 1 })}>As printed</button>}
-          </div>
-          <div className="tempo-pop-note">
-            {song.timeSignature[0]}/{song.timeSignature[1]}: {Math.round(song.beatsPerMeasure / song.pulse)} beats a bar
-            {compound ? ', each split in 3' : ''} · ♩ = {quarter}
-          </div>
-        </div>
-      )}
+    <span className="lesson-bar">
+      Bar {Math.min(song.measures, Math.floor(Math.max(0, beat) / song.beatsPerMeasure + 1e-6) + 1)} of {song.measures}
     </span>
   );
 }
@@ -62,213 +33,105 @@ function TempoChip({ song, onUpdate }: { song: Song; onUpdate: (raw: RawSong) =>
 export function Player({ song, onBack, onUpdate }: { song: Song; onBack: () => void; onUpdate: (raw: RawSong) => void }) {
   const [options, setOptions] = useState<StageOptions>(() => {
     try {
-      return { ...DEFAULT_OPTS, ...JSON.parse(localStorage.getItem(OPTS_KEY) ?? '{}') };
+      return { ...DESK_OPTIONS, ...JSON.parse(localStorage.getItem(OPTS_KEY) ?? '{}') };
     } catch {
-      return DEFAULT_OPTS;
+      return DESK_OPTIONS;
     }
   });
   const [zoom, setZoom] = useState(1);
-  const [showWarnings, setShowWarnings] = useState(false);
-
+  const [more, setMore] = useState(false);
+  const st = useTransport();
   useEffect(() => localStorage.setItem(OPTS_KEY, JSON.stringify(options)), [options]);
 
-  // Keyboard shortcuts.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest('input, textarea')) return;
-      const st = transport.state;
-      switch (e.key) {
-        case ' ':
-          e.preventDefault();
-          transport.toggle();
-          break;
-        case 'ArrowRight':
-          e.preventDefault();
-          if (e.shiftKey) transport.jumpMeasure(1);
-          else transport.step(1);
-          break;
-        case 'ArrowLeft':
-          e.preventDefault();
-          if (e.shiftKey) transport.jumpMeasure(-1);
-          else transport.step(-1);
-          break;
-        case 'Home':
-          transport.seek(st.loop?.a ?? 0);
-          break;
-        case 'l':
-        case 'L': {
-          if (st.loop) transport.setLoop(null);
-          else {
-            const b = transport.getBeat();
-            const s = song.sections.find((x) => b >= x.start && b < x.end) ?? song.sections[0];
-            if (s) transport.setLoop({ a: s.start, b: s.end });
-          }
-          break;
-        }
-        case 'm':
-        case 'M':
-          transport.setOption('metronome', !st.metronome);
-          break;
-        case '-':
-          transport.setSpeed(st.speed - 0.05);
-          break;
-        case '=':
-        case '+':
-          transport.setSpeed(st.speed + 0.05);
-          break;
-        case '1':
-        case '2':
-        case '3':
-        case '4': {
-          const cams: CameraPreset[] = ['tab', 'player', 'front', 'closeup'];
-          setOptions((o) => ({ ...o, camera: cams[Number(e.key) - 1] }));
-          break;
-        }
-        case 'h':
-        case 'H':
-          setOptions((o) => ({ ...o, ghostHand: !o.ghostHand }));
-          break;
-      }
+      const t = e.target as HTMLElement;
+      if (t.closest('input, textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === ' ' && t.closest('button, [role=switch]') && !t.closest('.lesson-foot')) return;
+      const s = transport.state;
+      const act: Record<string, () => void> = {
+        ' ': () => transport.toggle(),
+        ArrowRight: () => (e.shiftKey ? transport.jumpMeasure(1) : transport.step(1)),
+        ArrowLeft: () => (e.shiftKey ? transport.jumpMeasure(-1) : transport.step(-1)),
+        Home: () => transport.seek(s.loop?.a ?? 0),
+        l: () => toggleLoop(song),
+        w: () => transport.setOption('wait', !s.wait),
+        m: () => transport.setOption('metronome', !s.metronome),
+        '-': () => transport.setSpeed(s.speed - 0.05),
+        '+': () => transport.setSpeed(s.speed + 0.05),
+        '=': () => transport.setSpeed(s.speed + 0.05),
+        h: () => setOptions((o) => ({ ...o, ghostHand: !o.ghostHand })),
+      };
+      CAMERAS.forEach((camera, i) => (act[String(i + 1)] = () => setOptions((o) => ({ ...o, camera }))));
+      const run = act[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+      if (!run) return;
+      e.preventDefault();
+      run();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [song]);
 
-  const meta = [
-    `${song.timeSignature[0]}/${song.timeSignature[1]}`,
-    tuningName(song.tuning).toLowerCase() === 'standard' ? 'standard tuning' : tuningName(song.tuning),
-    song.capo > 0 ? `capo ${song.capo}` : '',
-    `${song.measures} bars`,
-  ].filter(Boolean);
+  const tap = (beat: number | null) => {
+    if (transport.state.wait || beat === null) transport.toggle();
+    else {
+      const e = song.events.reduce((best, x) => (Math.abs(x.start - beat) < Math.abs(best.start - beat) ? x : best), song.events[0]);
+      if (e) transport.seek(e.start, true);
+    }
+  };
 
   return (
-    <div className="player">
-      <header className="topbar">
-        <button className="back" onClick={onBack} title="Back to your songs" aria-label="Back to your songs">
-          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden>
-            <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+    <div className="lesson">
+      <header className="lesson-head">
+        <button className="text-button" onClick={onBack}>
+          Sheets
         </button>
-        <div className="song-title">
-          <b>{song.title}</b>
-          <span className="song-meta">
-            {song.artist && <span>{song.artist}</span>}
-            <TempoChip song={song} onUpdate={onUpdate} />
-            {meta.map((m) => (
-              <span key={m}>{m}</span>
-            ))}
-            {song.warnings.length > 0 && (
-              <button className="warn-link" onClick={() => setShowWarnings((s) => !s)}>
-                {song.warnings.length} note{song.warnings.length > 1 ? 's' : ''} from the reader
-              </button>
-            )}
-          </span>
+        <h1>
+          {song.title}
+          {song.artist && <span>{song.artist}</span>}
+        </h1>
+        <div className="views" role="radiogroup" aria-label="Look from">
+          {CAMERAS.map((camera, i) => (
+            <button key={camera} role="radio" className="word" aria-checked={options.camera === camera} title={`${CAMERA_PRESETS[camera].hint} (${i + 1})`} onClick={() => setOptions({ ...options, camera })}>
+              {CAMERA_PRESETS[camera].label}
+            </button>
+          ))}
         </div>
-        <CameraSwitch value={options.camera} onChange={(camera) => setOptions((o) => ({ ...o, camera }))} />
-        <ViewMenu options={options} onChange={setOptions} />
-        <ShortcutsButton />
+        <button className="text-button more-button" aria-expanded={more} onClick={() => setMore((m) => !m)}>
+          More
+        </button>
       </header>
 
-      <div className="main">
-        <aside className="rail">
-          <CoachCard song={song} />
-          <SectionsPanel song={song} />
-        </aside>
-        <div className="center">
-          <div className="stage">
-            <Stage options={options} />
-            <CountIn />
-            <FingerKey />
-            {showWarnings && (
-              <div className="warnings">
-                <div className="warnings-head">
-                  From the reader
-                  <button onClick={() => setShowWarnings(false)} aria-label="Close">
-                    ×
-                  </button>
-                </div>
-                <ul>
-                  {song.warnings.map((w, i) => (
-                    <li key={i}>{w}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </div>
-          <div className="tab-panel">
-            <div className="tab-tools">
-              <button onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))} aria-label="Zoom out the tab">
-                −
-              </button>
-              <button onClick={() => setZoom((z) => Math.min(2.5, z + 0.25))} aria-label="Zoom in the tab">
-                +
-              </button>
-            </div>
-            <TabView song={song} zoom={zoom} />
-          </div>
-        </div>
-      </div>
-      <TransportBar song={song} />
-    </div>
-  );
-}
+      <Desk song={song} options={options} zoom={zoom} onTap={tap}>
+        <CountIn />
+        <Say song={song} />
+      </Desk>
 
-const SHORTCUTS: [string, string][] = [
-  ['Space', 'Play or pause'],
-  ['← →', 'Previous or next note'],
-  ['Shift ← →', 'Back or forward a bar'],
-  ['Home', 'Back to the start'],
-  ['L', 'Loop this section'],
-  ['M', 'Metronome'],
-  ['− +', 'Slower or faster'],
-  ['1 2 3 4', 'Camera angle'],
-  ['H', 'See-through hand'],
-];
-
-function ShortcutsButton() {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    window.addEventListener('pointerdown', close);
-    window.addEventListener('keydown', esc);
-    return () => {
-      window.removeEventListener('pointerdown', close);
-      window.removeEventListener('keydown', esc);
-    };
-  }, [open]);
-  return (
-    <div className="menu" ref={ref}>
-      <button
-        className={`icon-btn ${open ? 'on' : ''}`}
-        onClick={() => setOpen((o) => !o)}
-        aria-label="Keyboard shortcuts"
-        title="Keyboard shortcuts"
-      >
-        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden>
-          <rect x="2.5" y="6" width="19" height="12" rx="2.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
-          <path d="M6 10h1.5M9.5 10H11M13 10h1.5M17 10h1M7 14h10" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-        </svg>
-      </button>
-      {open && (
-        <div className="menu-pop keys-pop">
-          <div className="menu-title">Keyboard shortcuts</div>
-          <dl>
-            {SHORTCUTS.map(([k, v]) => (
-              <div key={k}>
-                <dt>
-                  {k.split(' ').map((x) => (
-                    <kbd key={x}>{x}</kbd>
-                  ))}
-                </dt>
-                <dd>{v}</dd>
-              </div>
-            ))}
-          </dl>
+      <footer className="lesson-foot">
+        <SongLine song={song} />
+        <div className="lesson-controls">
+          <button className="go" onClick={() => transport.toggle()}>
+            {st.wait ? 'Next note' : st.playing ? 'Pause' : 'Play'}
+          </button>
+          <button className="word" aria-pressed={st.wait} title="The page holds at every note until you press Space or tap it" onClick={() => transport.setOption('wait', !st.wait)}>
+            Wait for me
+          </button>
+          <button className="word" aria-pressed={!!st.loop} onClick={() => toggleLoop(song)}>
+            Loop
+          </button>
+          <div className="speed" role="group" aria-label="Speed">
+            <button className="word" onClick={() => transport.setSpeed(st.speed - 0.1)} disabled={st.speed <= 0.25}>
+              Slower
+            </button>
+            <output>{Math.round(st.speed * 100)}%</output>
+            <button className="word" onClick={() => transport.setSpeed(st.speed + 0.1)} disabled={st.speed >= 1.5}>
+              Faster
+            </button>
+          </div>
+          <Bar song={song} />
         </div>
-      )}
+      </footer>
+      {more && <More song={song} options={options} onOptions={setOptions} zoom={zoom} onZoom={setZoom} onUpdate={onUpdate} onClose={() => setMore(false)} />}
     </div>
   );
 }

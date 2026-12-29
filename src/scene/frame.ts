@@ -23,7 +23,7 @@ export function FrameClock() {
       frame.pose = null;
       return;
     }
-    frame.beat = transport.getBeat();
+    frame.beat = transport.getVisualBeat();
     frame.secPerBeat = 1 / transport.bps;
     frame.pose = computePose(song, frame.beat, frame.secPerBeat, frame.seconds);
     const hf = frame.pose.handFret;

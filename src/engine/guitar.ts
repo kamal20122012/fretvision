@@ -76,3 +76,6 @@ export function tuningName(tuning: number[]): string {
   if (tuning[0] === 38 && tuning.slice(1).every((m, i) => m === STANDARD_TUNING[i + 1])) return 'Drop D';
   return tuning.map((m) => NAMES[m % 12]).join(' ');
 }
+
+/** How far a string is pushed sideways for a bend (cm, towards low E is positive). The top four go up, the low two go down. */
+export const bendPush = (string: number, semitones: number) => (string <= 4 ? 1 : -1) * semitones * 0.6;

@@ -3,7 +3,7 @@
 // Being a pure function of time, it is exact at any playback speed and when scrubbing or stepping.
 import * as THREE from 'three';
 import type { Note, Song } from '../types';
-import { fretX, pressX, stringY, stringZ } from '../engine/guitar';
+import { fretX, pressX, stringY, stringZ, bendPush } from '../engine/guitar';
 import { bendCurve, slideSeconds, smooth } from '../engine/expression';
 
 export interface Placement {
@@ -245,7 +245,7 @@ function sideways(p: Placement, beat: number, spb: number, seconds: number): num
   for (const n of src.notes) if (n.start <= beat + 1e-6) note = n;
   if (!note) return 0;
   let z = 0;
-  if (note.bend > 0) z += (note.string <= 4 ? 1 : -1) * bendCurve(note.technique, (beat - note.start) * spb, note.duration * spb) * note.bend * 0.42;
+  if (note.bend > 0) z += bendPush(note.string, note.bend) * bendCurve(note.technique, (beat - note.start) * spb, note.duration * spb);
   if (note.technique === 'vibrato') {
     const t = (beat - note.start) / note.duration;
     if (t >= 0 && t <= 1.3) z += Math.sin(seconds * Math.PI * 2 * 5.6) * 0.13 * clamp01(t * 3);

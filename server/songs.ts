@@ -107,23 +107,22 @@ export interface SongSummary {
   created_at: string;
   mine: boolean;
   visibility: Visibility;
-  /** The opening notes as [beat from the start, pitch], for the little picture of the riff in lists. */
-  riff: [number, number][];
+  /** The first notes and what is needed to place them, printed as a strip of tab in the lists. */
+  opening: Opening;
 }
 
+export type Opening = Pick<RawSong, 'notes' | 'time_signature' | 'tuning' | 'capo'>;
 export type Visibility = 'private' | 'public';
 /** Which songs to look through: the user's own, the published ones, or everything they may open. */
 export type Scope = 'mine' | 'public' | 'all';
 
 type Row = Record<string, unknown>;
-function riffOf(r: Row): [number, number][] {
-  const notes = (r.opening ?? []) as { measure: number; beat: number; midi: number }[];
-  if (!notes.length) return [];
-  const bar = ((r.beats as number) * 4) / ((r.beat_unit as number) || 4) || 4;
-  const at = (n: { measure: number; beat: number }) => (n.measure - 1) * bar + n.beat - 1;
-  const first = Math.min(...notes.map(at));
-  return notes.map((n) => [Math.round((at(n) - first) * 100) / 100, n.midi]);
-}
+const openingOf = (r: Row): Opening => ({
+  notes: (r.opening ?? []) as RawSong['notes'],
+  time_signature: { beats: (r.beats as number) || 4, beat_unit: (r.beat_unit as number) || 4 },
+  tuning: (r.tuning ?? []) as number[],
+  capo: (r.capo as number) || 0,
+});
 
 const summary = (r: Row, userId?: string | null): SongSummary => ({
   id: r.id as string,
@@ -136,7 +135,7 @@ const summary = (r: Row, userId?: string | null): SongSummary => ({
   created_at: new Date(r.created_at as string).toISOString(),
   mine: Boolean(userId && r.owner_id === userId),
   visibility: r.visibility as Visibility,
-  riff: riffOf(r),
+  opening: openingOf(r),
 });
 
 /** Search by title and artist, typo-tolerant; the newest songs when the query is empty. */
@@ -148,7 +147,8 @@ export async function searchSongs(query: string, userId: string | null, scope: S
   const shared = scope !== 'mine';
   const rows = (await sql()`select id, title, artist, note_count, measures, tempo, source_kind, created_at, owner_id, visibility,
       jsonb_path_query_array(song, '$.notes[0 to 39]') as opening,
-      (song #>> '{time_signature,beats}')::float8 as beats, (song #>> '{time_signature,beat_unit}')::float8 as beat_unit
+      (song #>> '{time_signature,beats}')::float8 as beats, (song #>> '{time_signature,beat_unit}')::float8 as beat_unit,
+      song->'tuning' as tuning, (song->>'capo')::float8 as capo
     from songs
     where ((${mine}::boolean and owner_id = ${userId}::text) or (${shared}::boolean and visibility = 'public'))
       and (${q}::text = '' or search ilike ${like}::text or word_similarity(${q}::text, search) > 0.35)

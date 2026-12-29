@@ -12,11 +12,13 @@ export interface TransportState {
   countIn: boolean;
   volume: number;
   autoSlowdown: boolean; // gently speed up each loop pass (speed trainer)
+  wait: boolean; // the page holds at every note until the learner asks for the next one
 }
 
 const LOOKAHEAD = 0.12; // seconds
 const STRUM = 0.013; // seconds between the strings of a strummed chord
 const TICK_MS = 25;
+const PREVIEW_LEAD = 2.5; // beats of page before the first note of a silent preview
 
 class Transport {
   song: Song | null = null;
@@ -28,6 +30,7 @@ class Transport {
     countIn: true,
     volume: 0.9,
     autoSlowdown: false,
+    wait: false,
   };
 
   private ctx: AudioContext | null = null;
@@ -67,6 +70,7 @@ class Transport {
       this.ctx = new AudioContext({ latencyHint: 'interactive' });
       this.synth = new GuitarSynth(this.ctx);
       this.synth.setVolume(this.state.volume);
+      if (this.song) this.synth.setTuning(this.song.tuning.map((m) => m + this.song!.capo));
       this.synth.loaded.catch((e) => console.error('Sound could not start', e));
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
@@ -76,9 +80,12 @@ class Transport {
   /** Silent looping playback for the landing page: no audio, so it runs before any click (browsers keep audio
    * suspended until then). Ends with the next load(). */
   private preview: { t0: number; speed: number } | null = null;
-  startPreview(song: Song, speed = 0.85) {
+  startPreview(song: Song, speed = 0.85, delay = 0) {
     this.load(song);
-    this.preview = { t0: performance.now(), speed };
+    this.preview = { t0: performance.now() + delay * 1000, speed };
+  }
+  get previewing() {
+    return this.preview !== null;
   }
 
   /** Stop the landing-page preview, but never a song the learner opened since. */
@@ -98,6 +105,7 @@ class Transport {
 
   private setSong(song: Song | null) {
     this.song = song;
+    if (song) this.synth?.setTuning(song.tuning.map((m) => m + song.capo));
     this.slurs = song ? findSlurs(song) : new Map();
     this.slurredOn = new Set([...this.slurs.values()].map((s) => s.from.id));
     this.slides = song ? song.notes.filter((n) => this.slurs.get(n.id)?.kind === 'slide') : [];
@@ -125,8 +133,8 @@ class Transport {
   /** Current position in beats. Negative during the count-in. */
   getBeat = (): number => {
     if (this.preview && this.song) {
-      const beats = ((performance.now() - this.preview.t0) / 1000) * (this.song.tempo / 60) * this.preview.speed;
-      return beats % Math.max(1, this.song.length);
+      const beats = (Math.max(0, performance.now() - this.preview.t0) / 1000) * (this.song.tempo / 60) * this.preview.speed;
+      return (beats % (this.song.length + PREVIEW_LEAD)) - PREVIEW_LEAD;
     }
     if (this.glide) {
       const k = Math.min(1, (performance.now() - this.glide.t0) / this.glide.dur);
@@ -136,6 +144,31 @@ class Transport {
     if (!this.state.playing || !this.ctx) return this.pausedBeat;
     return this.anchorBeat + Math.max(0, this.ctx.currentTime - this.anchorTime) * this.bps;
   };
+
+  /** Like getBeat, but it approaches the start during the count-in, so the first notes can be seen coming. */
+  getVisualBeat = (): number => {
+    const left = this.countInLeft();
+    return left > 0 ? this.anchorBeat - Math.min(left * this.bps, PREVIEW_LEAD) : this.getBeat();
+  };
+
+  /** Pull the page by hand: the beat follows, and notes sound as they are pulled past. */
+  scrub(beat: number) {
+    if (!this.song) return;
+    if (this.preview) {
+      this.pausedBeat = Math.max(0, this.getBeat());
+      this.preview = null;
+    }
+    if (this.state.playing) this.pause();
+    this.endGlide();
+    const from = this.pausedBeat;
+    const to = Math.max(0, Math.min(this.song.length, beat));
+    this.pausedBeat = to;
+    if (to > from) {
+      const crossed = this.song.events.filter((e) => e.start > from + 1e-6 && e.start <= to + 1e-6);
+      if (crossed.length) this.auditionAt(crossed[crossed.length - 1].start);
+    }
+    this.listeners.forEach((l) => l());
+  }
 
   play() {
     if (!this.song || this.state.playing) return;
@@ -207,6 +240,7 @@ class Transport {
 
   toggle() {
     if (this.state.playing) this.pause();
+    else if (this.state.wait) this.step(1);
     else this.play();
   }
 
@@ -233,7 +267,8 @@ class Transport {
     const now = this.pausedBeat;
     const evs = this.song.events;
     let target: NoteEvent | undefined;
-    if (dir > 0) target = evs.find((e) => e.start > now + 1e-3);
+    const loop = this.state.loop;
+    if (dir > 0) target = evs.find((e) => e.start > now + 1e-3 && (!loop || e.start < loop.b - 1e-3)) ?? (loop ? evs.find((e) => e.start >= loop.a - 1e-3) : undefined);
     else target = [...evs].reverse().find((e) => e.start < now - 1e-3);
     if (!target) return;
     const from = this.pausedBeat;
@@ -294,7 +329,8 @@ class Transport {
     } else this.set({ speed: s });
   }
 
-  setOption<K extends 'metronome' | 'countIn' | 'autoSlowdown'>(k: K, v: boolean) {
+  setOption<K extends 'metronome' | 'countIn' | 'autoSlowdown' | 'wait'>(k: K, v: boolean) {
+    if (k === 'wait' && v) this.pause();
     this.set({ [k]: v } as Partial<TransportState>);
   }
 
@@ -366,8 +402,10 @@ class Transport {
       const gap = picked.length > 2 ? STRUM : picked.length === 2 ? STRUM / 3 : 0;
       for (const n of ev.notes) {
         const slur = this.slurs.get(n.id);
-        const at = when + (slur ? 0 : picked.indexOf(n) * gap);
-        synth.play(n, at, n.duration / this.bps, { slur, slurredOn: this.slurredOn.has(n.id), vel: vel * (picked.length > 2 ? 0.75 : 1) });
+        // No hand picks two notes alike: each is a few milliseconds and a few percent its own (the same every time).
+        const own = Math.sin(n.id * 127.1 + 11.7) * 0.5 + Math.sin(n.id * 311.7) * 0.5;
+        const at = when + (slur ? 0 : picked.indexOf(n) * gap * (1 + 0.25 * own) + 0.002 * (1 + own));
+        synth.play(n, at, n.duration / this.bps, { slur, slurredOn: this.slurredOn.has(n.id), vel: vel * (1 + 0.08 * own) * (picked.length > 2 ? 0.75 : 1) });
       }
     }
     // Slides leave the first note early, so they are scheduled by when they set off.

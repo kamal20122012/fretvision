@@ -1,9 +1,8 @@
 import { lazy, StrictMode, Suspense, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { flushSync } from 'react-dom';
 import '@fontsource-variable/archivo/wdth.css';
 import './styles.css';
-import './landing.css';
-import './player.css';
 import './home.css';
 import type { RawSong, Song } from './types';
 import { prepareSong } from './engine/prepare';
@@ -13,7 +12,7 @@ import { loadLibrary, saveToLibrary, setLibraryUser, updateLibraryRaw } from './
 import { AuthProvider, useAuthState } from './auth';
 import { fetchSong } from './library';
 
-// The 3D scene is most of the app's weight, and the signed-in home page doesn't need it.
+// The 3D scene is most of the app's weight, so it loads after the words on the page.
 const Landing = lazy(() => import('./ui/Landing').then((m) => ({ default: m.Landing })));
 const loadPlayer = () => import('./ui/Player');
 const Player = lazy(() => loadPlayer().then((m) => ({ default: m.Player })));
@@ -21,6 +20,12 @@ const Player = lazy(() => loadPlayer().then((m) => ({ default: m.Player })));
 // A library link (/?song=<id>): from the library list, a shared link, or the MCP connector in Claude / ChatGPT.
 // It opens once the visitor is signed in.
 const incomingId = new URLSearchParams(location.search).get('song');
+
+/** Move between the sheets and a lesson as one desk: the browser blends the two pictures. */
+function turn(change: () => void) {
+  if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return change();
+  document.startViewTransition(() => flushSync(change));
+}
 
 function App() {
   const auth = useAuthState();
@@ -34,11 +39,16 @@ function App() {
     setLibraryUserState(auth.userId);
   }
 
-  const open = (raw: RawSong, id: string) => {
+  const open = async (raw: RawSong, id: string, play = false) => {
+    transport.warmUp(); // inside the click, so the browser allows sound
+    await loadPlayer();
     const s = prepareSong(raw, id);
-    transport.load(s);
-    transport.warmUp();
-    setSong(s);
+    turn(() => {
+      transport.load(s);
+      setSong(s);
+      window.scrollTo(0, 0);
+    });
+    if (play) transport.play();
   };
 
   // Signing out leaves whatever was open: a member's song should not stay on screen.
@@ -76,10 +86,11 @@ function App() {
     updateLibraryRaw(song.id, raw);
     setSong(s);
   };
-  const back = () => {
-    transport.load(null);
-    setSong(null);
-  };
+  const back = () =>
+    turn(() => {
+      transport.load(null);
+      setSong(null);
+    });
 
   if (!auth.loaded) return <div className="app-splash">Loading…</div>;
   if (song) return <Player key={song.id} song={song} onBack={back} onUpdate={update} />;
@@ -95,7 +106,7 @@ function App() {
             <>
               <p className="error">{incoming.message}</p>
               <button
-                className="btn"
+                className="go"
                 onClick={() => {
                   history.replaceState(null, '', location.pathname);
                   setIncoming(null);

@@ -9,6 +9,8 @@ export type StringEvent =
   /** The string changes length without being picked (`from` = the pitch it was sounding). */
   | { k: 'hammer' | 'pull' | 'arrive'; at: number; s: number; id: number; midi: number; from: number; vel: number; dur: number; tech: Technique; bend: number; fret: number }
   | { k: 'glide'; at: number; s: number; from: number; to: number; dur: number }
+  /** The song's open strings, low E first: they ring along with whatever is played. */
+  | { k: 'open'; at: number; midi: number[] }
   | { k: 'off'; at: number; s: number; id: number; t60: number };
 
 const SIZE = 4096;
@@ -92,6 +94,7 @@ export class GuitarString {
   private t = 0; // samples since the note began
   private midi = 60;
   private bend = 0;
+  private hard = 0; // how hard it was picked: a hard-picked string starts a few cents sharp and settles
   private dur = 1;
   private tech: Technique = 'none';
   private glide: { from: number; to: number; t: number; len: number } | null = null;
@@ -144,7 +147,12 @@ export class GuitarString {
     this.silent = false;
   }
 
-  handle(e: StringEvent) {
+  /** Whether the string is being played, rather than free to ring along. */
+  get busy() {
+    return !this.silent && this.env > 0.0015;
+  }
+
+  handle(e: Exclude<StringEvent, { k: 'open' }>) {
     if (e.k === 'off') {
       if (e.id !== this.id) return; // the string has moved on to another note
       this.low = e.t60;
@@ -164,6 +172,7 @@ export class GuitarString {
     this.tech = e.tech;
     this.dur = e.dur;
     this.glide = null;
+    this.hard = e.k === 'pluck' ? e.vel : 0;
     const f = hz(e.midi);
     this.low = decayLow(f);
     this.high = decayHigh(f) * (this.s >= 4 && e.fret > 0 ? 0.75 : 1); // fretted wound strings are duller
@@ -231,13 +240,14 @@ export class GuitarString {
       this.noise = Math.max(this.noise, (this.s >= 4 ? 0.011 : 0.0025) * speed);
       this.noiseK = Math.exp(-1 / (0.006 * this.sr));
     } else {
+      if (this.hard) p += 0.075 * this.hard * this.hard * Math.exp(-sec / 0.07);
       if (this.bend) p += this.bend * bendCurve(this.tech, sec, this.dur);
       if (this.tech === 'vibrato' && sec > 0.12) {
         // Fretted vibrato pushes the string, so the pitch only ever goes up from the note.
         p += 0.34 * Math.min(1, (sec - 0.12) / 0.3) * (0.5 - 0.5 * Math.cos(2 * Math.PI * 5.4 * (sec - 0.12)));
       }
     }
-    if (Math.abs(p - this.cur) > 1e-4) this.setPitch(p);
+    if (Math.abs(p - this.cur) > 5e-4) this.setPitch(p);
   }
 
   tick(): number {
@@ -267,12 +277,41 @@ export class GuitarString {
   }
 }
 
+/**
+ * The strings nobody is playing. The bridge shakes them all, and each answers only the notes it has a partial in
+ * common with: the soft halo around a real guitar. They listen to the played strings and never drive them.
+ */
+class Halo {
+  private loops: Loop[];
+  private hush = [0, 0, 0, 0, 0, 0];
+  constructor(sr: number) {
+    this.loops = [1, 2, 3, 4, 5, 6].map(() => new Loop(sr, 1.0002, 1));
+    this.tune([40, 45, 50, 55, 59, 64]);
+  }
+  tune(low: number[]) {
+    this.loops.forEach((l, i) => l.tune(hz(low[5 - i] ?? 50), 2.6, 0.7, 0));
+  }
+  tick(input: number, strings: GuitarString[], check: boolean) {
+    let y = 0;
+    for (let i = 0; i < 6; i++) {
+      if (check) this.hush[i] = strings[i].busy ? 1 : 0;
+      y += this.loops[i].tick(this.hush[i] ? 0 : input, this.hush[i] ? 0.6 : 1);
+    }
+    return y;
+  }
+  stop() {
+    for (const l of this.loops) l.buf.fill(0);
+  }
+}
+
 /** All six strings and the events waiting for them. Times are in seconds on the caller's clock. */
 export class StringSet {
   private strings: GuitarString[];
   private queue: StringEvent[] = [];
+  private halo: Halo;
   constructor(private sr: number) {
     this.strings = [1, 2, 3, 4, 5, 6].map((s) => new GuitarString(sr, s));
+    this.halo = new Halo(sr);
   }
   push(events: StringEvent[]) {
     this.queue.push(...events);
@@ -281,17 +320,19 @@ export class StringSet {
   flush() {
     this.queue.length = 0;
     this.strings.forEach((s) => s.mute());
+    this.halo.stop();
   }
   render(out: Float32Array, time: number) {
     for (let i = 0; i < out.length; i++) {
       const now = time + i / this.sr;
       while (this.queue.length && this.queue[0].at <= now) {
         const e = this.queue.shift()!;
-        this.strings[e.s - 1]?.handle(e);
+        if (e.k === 'open') this.halo.tune(e.midi);
+        else this.strings[e.s - 1]?.handle(e);
       }
       let y = 0;
       for (const s of this.strings) y += s.tick();
-      out[i] = y;
+      out[i] = y + this.halo.tick(y * 0.006, this.strings, i % 64 === 0);
     }
   }
 }

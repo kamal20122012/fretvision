@@ -89,8 +89,8 @@ export const DEMOS: RawSong[] = [
     capo: 0,
     source_kind: 'guitar_tab',
     sections: [
-      { name: 'C → Am', start_measure: 1, end_measure: 2 },
-      { name: 'F barre → G', start_measure: 3, end_measure: 4 },
+      { name: 'C to Am', start_measure: 1, end_measure: 2 },
+      { name: 'F barre to G', start_measure: 3, end_measure: 4 },
     ],
     warnings: [],
     notes: tab(

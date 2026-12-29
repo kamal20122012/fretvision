@@ -38,7 +38,7 @@ check('the same notes twice for one person → duplicate', (await saveSong({ ...
 check('someone else cannot publish it', (await setVisibility(id, 'bob', 'public')).kind === 'missing' && (await loadSong(id, 'cat')) === null);
 check('publishing makes it public', (await setVisibility(id, 'ann', 'public')).kind === 'saved' && (await loadSong(id, 'cat'))?.mine === false);
 check('community search finds it, typos included', (await searchSongs('bumblbee tset', 'cat', 'public'))[0]?.id === id);
-check('lists carry the opening riff', (await searchSongs('bumblebee', 'cat', 'public'))[0]?.riff.length > 5);
+check('lists carry the printed opening', (await searchSongs('bumblebee', 'cat', 'public'))[0]?.opening.notes.length > 5);
 check('publishing the same notes again → duplicate', (await setVisibility(b.kind === 'saved' ? b.song.id : '', 'bob', 'public')).kind === 'duplicate');
 const c = await saveSong({ ...song, title: 'Bumble bee test', notes: song.notes.slice(1) }, { ownerId: 'cat', force: true });
 const cid = c.kind === 'saved' ? c.song.id : '';

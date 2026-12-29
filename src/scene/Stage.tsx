@@ -1,118 +1,149 @@
-// The 3D stage: lighting, camera presets that follow the hand along the neck, and all the scene parts.
-import { useEffect, useMemo, useRef } from 'react';
+// The guitar and the hand, and the two ways of looking at them. Joined: the camera is solved so the strings meet the
+// lines of the page (seam.ts). Free: the usual lesson-video angles, which can be turned by hand.
+import { useEffect, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Environment, Lightformer, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { FrameClock, frame } from './frame';
+import { seam, solveView, type View } from './seam';
 import { Guitar } from './Guitar';
 import { Strings } from './Strings';
 import { Hand } from './Hand';
-import { Markers } from './Markers';
 import { Pick } from './Pick';
 
-export type CameraPreset = 'tab' | 'player' | 'front' | 'closeup';
+export type CameraPreset = 'page' | 'player' | 'front' | 'closeup' | 'whole';
 
-export const CAMERA_PRESETS: Record<CameraPreset, { label: string; hint: string; offset: [number, number, number]; fov: number }> = {
-  tab: { label: 'Tab view', hint: 'Headstock left, high E on top, like the tab below', offset: [0, 27, 15], fov: 38 },
-  player: { label: 'Player', hint: 'Over your shoulder, how you see your own neck', offset: [3, 15, 24], fov: 40 },
-  front: { label: 'Teacher', hint: 'Facing you, like a lesson video', offset: [0, 25, -16], fov: 38 },
-  closeup: { label: 'Close-up', hint: 'Tight on the fingers', offset: [-2, 16.5, 13.5], fov: 36 },
+export const CAMERA_PRESETS: Record<CameraPreset, { label: string; hint: string; offset: [number, number, number]; fov: number; at?: number }> = {
+  page: { label: 'Page', hint: 'The lines of the page run into the strings', offset: [0, 27, 15], fov: 38 },
+  player: { label: 'Your eyes', hint: 'Over your shoulder, how you see your own neck', offset: [3, 15, 24], fov: 34 },
+  front: { label: 'Teacher', hint: 'Like a teacher sitting opposite', offset: [0, 25, -16], fov: 34 },
+  closeup: { label: 'Close up', hint: 'Tight on the fingers', offset: [-2, 15, 13.5], fov: 30 },
+  whole: { label: 'Whole guitar', hint: 'Step back and see where on the neck you are', offset: [4, 56, 50], fov: 36, at: 27 },
 };
 
 export interface StageOptions {
   camera: CameraPreset;
-  follow: boolean;
   ghostHand: boolean;
   showHand: boolean;
-  fingerLabels: boolean;
+  fingerNumbers: boolean;
   showPick: boolean;
   fretNumbers: boolean;
 }
 
-function CameraRig({ preset, follow }: { preset: CameraPreset; follow: boolean }) {
+const newView = (): View => ({ pos: new THREE.Vector3(), target: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), fov: 11 });
+
+/** Where along the neck the page's camera is centred. It holds still while the hand works, and moves for real shifts. */
+function useCentre() {
+  const at = useRef(frame.handX);
+  const goal = useRef(frame.handX);
+  return (dt: number, snap: boolean) => {
+    if (snap || Math.abs(frame.handX - goal.current) > 2.6) goal.current = frame.handX;
+    at.current = snap ? goal.current : at.current + (goal.current - at.current) * (1 - Math.exp(-dt * 4));
+    return at.current;
+  };
+}
+
+function CameraRig({ preset }: { preset: CameraPreset }) {
+  const joined = preset === 'page';
   const controls = useRef<OrbitControlsImpl>(null);
-  const { camera } = useThree();
-  const transition = useRef(1);
+  const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
+  const centre = useCentre();
+  const blend = useRef(1);
+  const from = useRef(newView());
+  const now = useRef(newView());
+  const want = useRef(newView());
   const lastX = useRef(frame.handX);
+  const first = useRef(true);
+  seam.camera = camera;
 
   useEffect(() => {
-    transition.current = 0;
-    const cam = camera as THREE.PerspectiveCamera;
-    cam.fov = CAMERA_PRESETS[preset].fov;
-    cam.updateProjectionMatrix();
+    if (first.current) return;
+    const f = from.current;
+    f.pos.copy(camera.position);
+    f.target.copy(now.current.target);
+    f.up.copy(camera.up);
+    f.fov = camera.fov;
+    blend.current = 0;
+    lastX.current = frame.handX;
   }, [preset, camera]);
 
-  useFrame((_, dt) => {
+  useFrame((state, dt) => {
+    seam.size = state.size;
+    const w = want.current;
     const c = controls.current;
-    if (!c) return;
-    const x = frame.handX + 2;
-    if (follow) {
-      const dx = x - lastX.current;
+    const x = centre(dt, first.current);
+    if (first.current && !joined) blend.current = 0.999;
+    first.current = false;
+    if (joined) solveView(x, w);
+    else {
+      const p = CAMERA_PRESETS[preset];
+      w.target.set(p.at ?? frame.handX + 2, -0.5, 0);
+      w.pos.set(p.offset[0], p.offset[1], p.offset[2]).add(w.target);
+      w.up.set(0, 1, 0);
+      w.fov = p.fov;
+    }
+    const n = now.current;
+    if (blend.current < 1) {
+      blend.current = Math.min(1, blend.current + dt / 0.9);
+      const t = blend.current;
+      const k = t * t * (3 - 2 * t);
+      n.pos.lerpVectors(from.current.pos, w.pos, k);
+      n.target.lerpVectors(from.current.target, w.target, k);
+      n.up.lerpVectors(from.current.up, w.up, k).normalize();
+      n.fov = from.current.fov + (w.fov - from.current.fov) * k;
+    } else if (joined) {
+      n.pos.copy(w.pos);
+      n.target.copy(w.target);
+      n.up.copy(w.up);
+      n.fov = w.fov;
+    } else if (c) {
+      // The learner may have turned the view: only follow the hand along the neck.
+      const dx = CAMERA_PRESETS[preset].at === undefined ? frame.handX - lastX.current : 0;
       c.target.x += dx;
       camera.position.x += dx;
+      n.target.copy(c.target);
+      c.update();
     }
-    lastX.current = x;
-
-    if (transition.current < 1) {
-      transition.current = Math.min(1, transition.current + dt / 0.8);
-      const k = 1 - Math.pow(1 - transition.current, 3);
-      const off = CAMERA_PRESETS[preset].offset;
-      const tgt = new THREE.Vector3(follow ? x : c.target.x, -0.5, 0);
-      c.target.lerp(tgt, k);
-      camera.position.lerp(new THREE.Vector3(tgt.x + off[0], tgt.y + off[1], tgt.z + off[2]), k);
+    lastX.current = frame.handX;
+    if (blend.current < 1 || joined || !c) {
+      camera.position.copy(n.pos);
+      camera.up.copy(n.up);
+      camera.lookAt(n.target);
+      c?.target.copy(n.target);
     }
-    c.update();
-  });
+    if (camera.fov !== n.fov) {
+      camera.fov = n.fov;
+      camera.updateProjectionMatrix();
+    }
+    camera.updateMatrixWorld();
+  }, -5);
 
-  return <OrbitControls ref={controls} makeDefault enableDamping dampingFactor={0.12} minDistance={6} maxDistance={110} />;
+  return joined ? null : <OrbitControls ref={controls} enableDamping={false} minDistance={8} maxDistance={110} />;
 }
 
-/** Landing-page camera: a slow, unattended drift between the close-up and player angles, framing the hand off to
- * one side so text can sit beside it. No orbit controls, so the page still scrolls over the canvas. */
-function CinematicCamera() {
-  const { camera } = useThree();
-  const target = useRef(new THREE.Vector3(frame.handX, -0.5, 0));
-  useEffect(() => {
-    const cam = camera as THREE.PerspectiveCamera;
-    cam.fov = 34;
-    cam.updateProjectionMatrix();
-  }, [camera]);
-  const still = useMemo(() => matchMedia('(prefers-reduced-motion: reduce)').matches, []);
-  useFrame((state, dt) => {
-    const t = still ? 0 : state.clock.elapsedTime;
-    const k = 0.5 - 0.5 * Math.cos((t / 22) * Math.PI * 2); // 0 → 1 → 0 over 22 s
-    const off = new THREE.Vector3(16 + 6 * k, 19 + 4 * k, 22 + 6 * k);
-    // Wide screens keep the hand to the right of the headline; tall ones centre it.
-    const side = state.size.width / state.size.height < 1 ? -4 : -9;
-    const want = new THREE.Vector3(frame.handX + side + 1.5 * Math.sin(t / 13), -2, 1);
-    target.current.lerp(want, 1 - Math.exp(-dt * 1.5));
-    camera.position.lerp(target.current.clone().add(off), 1 - Math.exp(-dt * 1.2));
-    camera.lookAt(target.current);
-  });
-  return null;
-}
-
-function KeyLight() {
+/** One lamp, low and to the left, so every finger throws its shadow along the board. */
+function Lamp() {
   const light = useRef<THREE.DirectionalLight>(null);
   useFrame(() => {
     const l = light.current;
     if (!l) return;
-    l.position.set(frame.handX - 8, 34, 16);
+    l.position.set(frame.handX - 22, 24, -4);
     l.target.position.set(frame.handX, 0, 0);
     l.target.updateMatrixWorld();
   });
   return (
     <directionalLight
       ref={light}
-      intensity={2.4}
-      color="#fff3e2"
+      intensity={3.3}
+      color="#fff6ea"
       castShadow
       shadow-mapSize={[2048, 2048]}
       shadow-bias={-0.0004}
       shadow-normalBias={0.02}
-      shadow-camera-left={-18}
-      shadow-camera-right={18}
+      shadow-radius={5}
+      shadow-camera-left={-20}
+      shadow-camera-right={20}
       shadow-camera-top={18}
       shadow-camera-bottom={-18}
       shadow-camera-near={1}
@@ -135,33 +166,25 @@ function StlExportHook() {
   return null;
 }
 
-export function Stage({ options, cinematic = false }: { options: StageOptions; cinematic?: boolean }) {
-  const off = CAMERA_PRESETS[options.camera].offset;
+export function Stage({ options }: { options: StageOptions }) {
+  const joined = options.camera === 'page';
   return (
-    <Canvas
-      shadows
-      dpr={[1, 2]}
-      gl={{ antialias: true, alpha: true }}
-      camera={{ position: [frame.handX + off[0], off[1], off[2]], fov: 38, near: 0.5, far: 600 }}
-    >
+    <Canvas shadows dpr={[1, 2]} gl={{ antialias: true, alpha: true, toneMapping: THREE.NeutralToneMapping }} camera={{ position: [20, 80, 45], fov: 11, near: 1, far: 700 }} resize={{ debounce: 0, scroll: false }}>
       <FrameClock />
       {import.meta.env.DEV && <StlExportHook />}
-      {cinematic ? <CinematicCamera /> : <CameraRig preset={options.camera} follow={options.follow} />}
-      <ambientLight intensity={0.35} />
-      <hemisphereLight args={['#ffe9cf', '#1a1410', 0.6]} />
-      <KeyLight />
-      <directionalLight position={[20, 10, -30]} intensity={0.9} color="#9fc4ff" />
+      <CameraRig preset={options.camera} />
+      <hemisphereLight args={['#ffffff', '#aab2d6', 0.7]} />
+      <Lamp />
+      <directionalLight position={[30, 14, -26]} intensity={0.8} color="#dfe6ff" />
+      <directionalLight position={[-6, 6, 30]} intensity={0.9} color="#fff3e2" />
       <Environment resolution={256}>
-        <Lightformer form="rect" intensity={2.2} position={[0, 12, 8]} scale={[40, 6, 1]} />
-        <Lightformer form="rect" intensity={1.2} color="#ffd4a3" position={[-20, 6, -10]} rotation-y={Math.PI / 3} scale={[20, 4, 1]} />
-        <Lightformer form="ring" intensity={1.5} color="#9fc4ff" position={[30, 8, -6]} scale={8} />
+        <Lightformer form="rect" intensity={2.4} position={[0, 14, 6]} scale={[60, 5, 1]} />
+        <Lightformer form="rect" intensity={1} position={[-20, 6, -10]} rotation-y={Math.PI / 3} scale={[20, 6, 1]} />
       </Environment>
-
-      <Guitar showFretNumbers={options.fretNumbers} />
+      <Guitar showFretNumbers={options.fretNumbers} body={!joined} />
       <Strings />
-      <Markers />
-      {options.showHand && <Hand ghost={options.ghostHand} showLabels={options.fingerLabels} />}
-      {options.showPick && <Pick />}
+      {options.showHand && <Hand ghost={options.ghostHand} numbers={options.fingerNumbers} />}
+      {options.showPick && !joined && <Pick />}
     </Canvas>
   );
 }

@@ -23,7 +23,7 @@ export function Pick() {
     g.center();
     return g;
   }, []);
-  const mat = useMemo(() => new THREE.MeshPhysicalMaterial({ color: '#e8492f', roughness: 0.3, clearcoat: 1, sheen: 0.3 }), []);
+  const mat = useMemo(() => new THREE.MeshPhysicalMaterial({ color: '#1d2130', roughness: 0.3, clearcoat: 1, sheen: 0.3 }), []);
   const pos = useRef(new THREE.Vector3(PICK_X, 1.2, 0));
 
   useFrame((_, dt) => {
