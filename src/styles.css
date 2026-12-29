@@ -1,0 +1,471 @@
+:root {
+  --bg: #1c0e0a;
+  --panel: #24130d;
+  --panel-2: #2e1911;
+  --line: #3d2418;
+  --text: #efe2c4;
+  --muted: #a8977c;
+  --accent: #ffb347;
+  --accent-2: #ff7a59;
+  --good: #5fe08a;
+  --radius: 12px;
+  --mono: 'JetBrains Mono', 'SF Mono', ui-monospace, Menlo, monospace;
+  font-family: 'Archivo Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+}
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+input {
+  font: inherit;
+}
+
+.btn {
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  border-radius: 999px;
+  padding: 9px 18px;
+  font-weight: 600;
+  transition: transform 0.12s, background 0.2s, border-color 0.2s;
+}
+.btn:hover {
+  border-color: #3a3f49;
+}
+.btn:active {
+  transform: scale(0.97);
+}
+.btn.primary {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  border: none;
+  color: #1b1208;
+}
+.btn.big {
+  padding: 13px 28px;
+  font-size: 16px;
+}
+.btn.ghost {
+  background: transparent;
+}
+.muted {
+  color: var(--muted);
+}
+.small {
+  font-size: 12px;
+}
+
+/* ---------------- Home ---------------- */
+.home {
+  min-height: 100%;
+  padding: 36px 48px;
+  background: radial-gradient(1200px 600px at 20% -10%, #2a1d12 0%, transparent 60%), radial-gradient(900px 500px at 100% 0%, #10233a 0%, transparent 55%), var(--bg);
+}
+.home-head {
+  margin-bottom: 28px;
+}
+.logo {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.logo-mark {
+  color: var(--accent);
+}
+.home-sub {
+  color: var(--muted);
+  margin-top: 6px;
+  font-size: 15px;
+}
+.home-grid {
+  display: grid;
+  grid-template-columns: 1fr 340px;
+  gap: 28px;
+  max-width: 1280px;
+}
+.drop {
+  border: 1.5px dashed #343944;
+  border-radius: 20px;
+  min-height: 440px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(20, 22, 27, 0.6);
+  transition: border-color 0.2s, background 0.2s;
+  cursor: pointer;
+}
+.drop.has-files {
+  cursor: default;
+  align-items: stretch;
+}
+.drop.dragging {
+  border-color: var(--accent);
+  background: rgba(255, 179, 71, 0.06);
+}
+.drop-empty {
+  text-align: center;
+  max-width: 460px;
+  padding: 40px;
+}
+.drop-icon {
+  font-size: 54px;
+  color: var(--accent);
+  line-height: 1;
+  margin-bottom: 14px;
+}
+.drop-empty h2 {
+  margin: 0 0 10px;
+  font-size: 24px;
+  letter-spacing: -0.01em;
+}
+.drop-empty p {
+  color: var(--muted);
+  line-height: 1.5;
+  margin: 0 0 22px;
+}
+.drop-files {
+  width: 100%;
+  padding: 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.thumbs {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.thumb {
+  position: relative;
+  width: 150px;
+  height: 196px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+}
+.thumb img {
+  flex: 1;
+  object-fit: cover;
+  min-height: 0;
+  background: #fff;
+}
+.thumb-pdf {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  color: var(--accent);
+}
+.thumb span {
+  font-size: 11px;
+  padding: 6px 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--muted);
+}
+.thumb-x {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(0, 0, 0, 0.65);
+}
+.thumb.add {
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  border-style: dashed;
+}
+.hint-input {
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--text);
+  padding: 11px 14px;
+}
+.drop-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.working {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: flex-start;
+}
+.working-row {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  font-weight: 600;
+}
+.working-bar {
+  width: 100%;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--line);
+  overflow: hidden;
+}
+.working-bar span {
+  display: block;
+  height: 100%;
+  width: 30%;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  animation: slide 1.4s ease-in-out infinite;
+}
+@keyframes slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(340%);
+  }
+}
+.error {
+  color: #ff8a8a;
+  background: rgba(255, 80, 80, 0.08);
+  border: 1px solid rgba(255, 80, 80, 0.25);
+  padding: 10px 14px;
+  border-radius: 10px;
+}
+.home-side {
+  display: flex;
+  align-self: start;
+  flex-direction: column;
+  gap: 8px;
+}
+.lib-row {
+  display: flex;
+  gap: 6px;
+}
+.lib-item {
+  flex: 1;
+  text-align: left;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: border-color 0.2s, transform 0.12s;
+}
+.lib-item:hover {
+  border-color: #3d4350;
+  transform: translateY(-1px);
+}
+.lib-item span {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.lib-item.demo b::before {
+  content: '◆ ';
+  color: var(--accent);
+}
+.lib-del {
+  width: 34px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+}
+
+/* ---------------- Player ---------------- */
+.shift-callout {
+  white-space: nowrap;
+  font: 700 12px -apple-system, sans-serif;
+  color: #0c1a24;
+  background: #4cc3ff;
+  padding: 3px 9px;
+  border-radius: 999px;
+  box-shadow: 0 4px 14px rgba(76, 195, 255, 0.4);
+}
+
+/* Which string: names at the nut, and a tag over the soundhole for each string to pluck. */
+.string-tag {
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+  font: 800 10px var(--mono);
+  position: relative;
+  background: rgba(28, 14, 10, 0.6);
+  color: rgba(255, 255, 255, 0.55);
+  transition: background 0.12s, color 0.12s, transform 0.12s;
+  user-select: none;
+}
+.pluck-tag {
+  white-space: nowrap;
+  font: 800 12px var(--mono);
+  color: #fff;
+  background: rgba(28, 14, 10, 0.82);
+  border: 2px solid #fff;
+  padding: 1px 8px;
+  border-radius: 999px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  user-select: none;
+}
+
+/* Home: which AI reads the music (src/ui/AiPanel.tsx). */
+.home-main {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.incoming {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  gap: 12px;
+}
+
+/* ---------------- Shared library ---------------- */
+.home-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+.library {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgba(20, 22, 27, 0.6);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.library-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.library-head .panel-title {
+  margin: 0;
+}
+.library-search {
+  width: 100%;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--text);
+  padding: 10px 12px;
+  font-size: 14px;
+}
+.library-search:focus {
+  outline: none;
+  border-color: rgba(255, 179, 71, 0.6);
+}
+.library-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 8px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+.library-empty {
+  grid-column: 1 / -1;
+  padding: 6px 2px;
+}
+.known {
+  border: 1px solid rgba(95, 224, 138, 0.35);
+  background: rgba(95, 224, 138, 0.07);
+  border-radius: 10px;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.known-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.share-note {
+  font-size: 12.5px;
+  color: var(--muted);
+  padding: 4px 2px 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.share-note a {
+  color: var(--accent);
+  cursor: pointer;
+}
+.lib-share {
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 0 10px;
+}
+.lib-share.done {
+  color: var(--good);
+  border-color: rgba(95, 224, 138, 0.3);
+}
+.lib-entry {
+  display: flex;
+  flex-direction: column;
+}
+
+.app-splash {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+/* Note allowance meter (shared library) */
+.usage {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.usage-bar {
+  width: 80px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--line);
+  overflow: hidden;
+}
+.usage-bar span {
+  display: block;
+  height: 100%;
+  background: var(--good);
+}
+.usage.near .usage-bar span {
+  background: var(--accent-2);
+}
+.usage.near {
+  color: var(--accent-2);
+}

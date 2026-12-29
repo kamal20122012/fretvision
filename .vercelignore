@@ -1,0 +1,8 @@
+# Never upload secrets or local data to Vercel.
+.env
+.env.*
+.songs
+node_modules
+dist
+fixtures
+exports

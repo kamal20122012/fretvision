@@ -1,0 +1,8 @@
+.env
+node_modules
+dist
+.songs
+.vercel
+.env*.local
+.env*
+exports

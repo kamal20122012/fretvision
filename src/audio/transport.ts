@@ -1,0 +1,363 @@
+// The practice transport: one clock for audio, the 3D scene and the tab.
+// Time is measured in beats (quarter notes). Scheduling uses the usual lookahead pattern on the AudioContext clock.
+import type { NoteEvent, Song } from '../types';
+import { GuitarSynth } from './synth';
+
+export interface TransportState {
+  playing: boolean;
+  speed: number; // 0.25 … 1.5
+  loop: { a: number; b: number } | null;
+  metronome: boolean;
+  countIn: boolean;
+  volume: number;
+  autoSlowdown: boolean; // gently speed up each loop pass (speed trainer)
+}
+
+const LOOKAHEAD = 0.12; // seconds
+const TICK_MS = 25;
+
+class Transport {
+  song: Song | null = null;
+  state: TransportState = {
+    playing: false,
+    speed: 1,
+    loop: null,
+    metronome: false,
+    countIn: true,
+    volume: 0.9,
+    autoSlowdown: false,
+  };
+
+  private ctx: AudioContext | null = null;
+  private synth: GuitarSynth | null = null;
+  private pausedBeat = 0;
+  private anchorTime = 0;
+  private anchorBeat = 0;
+  private nextEvent = 0;
+  private nextClick = 0;
+  private timer: number | null = null;
+  private listeners = new Set<() => void>();
+  private lastMidiOnString = new Map<number, number>();
+  private loopPasses = 0;
+  private countInUntil = 0;
+  private countInClick = 0.5; // seconds per count-in click
+  // Stepping forward animates the move to the next note in slow motion instead of jumping.
+  private glide: { from: number; to: number; t0: number; dur: number } | null = null;
+  private glideTimer: number | null = null;
+
+  subscribe = (fn: () => void) => {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  };
+  getState = () => this.state;
+  private set(patch: Partial<TransportState>) {
+    this.state = { ...this.state, ...patch };
+    this.listeners.forEach((l) => l());
+  }
+
+  private ensureAudio() {
+    if (!this.ctx) {
+      this.ctx = new AudioContext({ latencyHint: 'interactive' });
+      this.synth = new GuitarSynth(this.ctx);
+      this.synth.setVolume(this.state.volume);
+      if (this.song) this.synth.prepare(this.song.notes);
+    }
+    if (this.ctx.state === 'suspended') void this.ctx.resume();
+    return { ctx: this.ctx, synth: this.synth! };
+  }
+
+  /** Silent looping playback for the landing page: no audio, so it runs before any click (browsers keep audio
+   * suspended until then). Ends with the next load(). */
+  private preview: { t0: number; speed: number } | null = null;
+  startPreview(song: Song, speed = 0.85) {
+    this.load(song);
+    this.preview = { t0: performance.now(), speed };
+  }
+
+  /** Stop the landing-page preview, but never a song the learner opened since. */
+  stopPreview() {
+    if (this.preview) this.load(null);
+  }
+
+  load(song: Song | null) {
+    this.preview = null;
+    this.stopClock();
+    this.song = song;
+    this.pausedBeat = 0;
+    this.loopPasses = 0;
+    this.set({ playing: false, loop: null });
+    if (song && this.synth) this.synth.prepare(song.notes);
+  }
+
+  /** Swap in a rebuilt version of the same song (same timeline), keeping the playhead. */
+  replace(song: Song) {
+    const beat = Math.max(0, this.getBeat());
+    this.stopClock();
+    this.endGlide();
+    this.song = song;
+    this.pausedBeat = Math.min(beat, song.length);
+    if (this.synth) this.synth.prepare(song.notes);
+    this.set({ playing: false });
+  }
+
+  get bps() {
+    return ((this.song?.tempo ?? 90) * this.state.speed) / 60;
+  }
+
+  /** Current position in beats. Negative during the count-in. */
+  getBeat = (): number => {
+    if (this.preview && this.song) {
+      const beats = ((performance.now() - this.preview.t0) / 1000) * (this.song.tempo / 60) * this.preview.speed;
+      return beats % Math.max(1, this.song.length);
+    }
+    if (this.glide) {
+      const k = Math.min(1, (performance.now() - this.glide.t0) / this.glide.dur);
+      const e = k * k * (3 - 2 * k);
+      return this.glide.from + (this.glide.to - this.glide.from) * e;
+    }
+    if (!this.state.playing || !this.ctx) return this.pausedBeat;
+    return this.anchorBeat + Math.max(0, this.ctx.currentTime - this.anchorTime) * this.bps;
+  };
+
+  play() {
+    if (!this.song || this.state.playing) return;
+    this.endGlide();
+    const { ctx, synth } = this.ensureAudio();
+    let from = this.pausedBeat;
+    if (from >= this.song.length - 0.01) from = this.state.loop?.a ?? 0;
+    if (this.state.loop && (from < this.state.loop.a || from >= this.state.loop.b)) from = this.state.loop.a;
+
+    // Count-in: one bar of clicks, counted the way the bar is felt (6/8: 1-2-3-4-5-6, accents on 1 and 4).
+    // The playhead waits at `from` meanwhile.
+    const song = this.song;
+    const clicks = this.state.countIn ? Math.max(1, Math.round(song.beatsPerMeasure / song.click)) : 0;
+    const every = song.click / this.bps;
+    const start = ctx.currentTime + 0.06 + clicks * every;
+    for (let i = 0; i < clicks; i++) synth.click(ctx.currentTime + 0.06 + i * every, this.accentAt(i * song.click));
+    this.countInUntil = start;
+    this.countInClick = every;
+
+    this.anchor(start, from);
+    this.set({ playing: true });
+    this.timer = window.setInterval(this.tick, TICK_MS);
+    this.tick();
+  }
+
+  /** Seconds of count-in left (0 when not counting in). */
+  countInLeft = (): number => {
+    if (!this.state.playing || !this.ctx) return 0;
+    return Math.max(0, this.countInUntil - this.ctx.currentTime);
+  };
+
+  /** The count-in number to show now (1-based, counting up), or 0. */
+  countInNumber = (): number => {
+    const left = this.countInLeft();
+    if (left <= 0 || !this.song) return 0;
+    const clicks = Math.max(1, Math.round(this.song.beatsPerMeasure / this.song.click));
+    return Math.min(clicks, clicks - Math.ceil(left / this.countInClick - 1e-3) + 1);
+  };
+
+  /** 2 = downbeat, 1 = main pulse (the dotted quarter in 6/8), 0 = subdivision. */
+  accentAt(beatInMeasure: number): 0 | 1 | 2 {
+    const song = this.song;
+    if (!song) return 1;
+    const b = ((beatInMeasure % song.beatsPerMeasure) + song.beatsPerMeasure) % song.beatsPerMeasure;
+    if (b < 1e-3 || song.beatsPerMeasure - b < 1e-3) return 2;
+    const p = b / song.pulse;
+    return Math.abs(p - Math.round(p)) < 1e-3 ? 1 : 0;
+  }
+
+  pause() {
+    this.endGlide();
+    if (!this.state.playing) return;
+    this.pausedBeat = Math.max(0, this.getBeat());
+    this.stopClock();
+    this.set({ playing: false });
+  }
+
+  toggle() {
+    if (this.state.playing) this.pause();
+    else this.play();
+  }
+
+  seek(beat: number, audition = false) {
+    if (!this.song) return;
+    this.endGlide();
+    const b = Math.max(0, Math.min(this.song.length, beat));
+    if (this.state.playing && this.ctx) {
+      this.synth?.stopAll();
+      this.anchor(this.ctx.currentTime + 0.03, b);
+    } else {
+      this.pausedBeat = b;
+      this.synth?.stopAll();
+      if (audition) this.auditionAt(b);
+      this.listeners.forEach((l) => l());
+    }
+  }
+
+  /** Move to the previous / next note event and play it (paused, note-by-note study). */
+  step(dir: 1 | -1) {
+    if (!this.song?.events.length) return;
+    if (this.state.playing) this.pause();
+    this.endGlide();
+    const now = this.pausedBeat;
+    const evs = this.song.events;
+    let target: NoteEvent | undefined;
+    if (dir > 0) target = evs.find((e) => e.start > now + 1e-3);
+    else target = [...evs].reverse().find((e) => e.start < now - 1e-3);
+    if (!target) return;
+    const from = this.pausedBeat;
+    const gap = target.start - from;
+    // Forward to a nearby note: show the move in slow motion (the hand's choreography is a function of the
+    // beat, so sweeping the beat replays the lift, travel and landing), then sound the note on arrival.
+    if (dir > 0 && gap > 0 && gap <= this.song.beatsPerMeasure * 2) {
+      const real = (gap / this.bps) * 1000;
+      const dur = Math.max(380, Math.min(1100, real * 1.6));
+      this.glide = { from, to: target.start, t0: performance.now(), dur };
+      this.synth?.stopAll();
+      this.listeners.forEach((l) => l());
+      this.glideTimer = window.setTimeout(() => {
+        this.glide = null;
+        this.glideTimer = null;
+        this.pausedBeat = target!.start;
+        this.auditionAt(target!.start);
+        this.listeners.forEach((l) => l());
+      }, dur);
+      return;
+    }
+    this.seek(target.start, true);
+  }
+
+  /** Finish a step animation now (jump to its end). */
+  private endGlide() {
+    if (!this.glide) return;
+    this.pausedBeat = this.glide.to;
+    this.glide = null;
+    if (this.glideTimer !== null) window.clearTimeout(this.glideTimer);
+    this.glideTimer = null;
+  }
+
+  jumpMeasure(dir: 1 | -1) {
+    if (!this.song) return;
+    const bpm = this.song.beatsPerMeasure;
+    const cur = this.getBeat();
+    const m = Math.floor(cur / bpm + 1e-6);
+    const target = dir > 0 ? (m + 1) * bpm : Math.abs(cur - m * bpm) < 0.3 * this.bps ? (m - 1) * bpm : m * bpm;
+    this.seek(target);
+  }
+
+  setLoop(loop: { a: number; b: number } | null) {
+    this.loopPasses = 0;
+    this.set({ loop: loop && loop.b - loop.a > 0.05 ? loop : null });
+    if (loop && this.state.playing) {
+      const b = this.getBeat();
+      if (b < loop.a || b >= loop.b) this.seek(loop.a);
+    }
+  }
+
+  setSpeed(speed: number) {
+    const s = Math.round(Math.max(0.25, Math.min(1.5, speed)) * 100) / 100;
+    if (this.state.playing && this.ctx) {
+      const b = this.getBeat();
+      this.set({ speed: s });
+      this.anchor(Math.max(this.ctx.currentTime, this.anchorTime), b, true);
+    } else this.set({ speed: s });
+  }
+
+  setOption<K extends 'metronome' | 'countIn' | 'autoSlowdown'>(k: K, v: boolean) {
+    this.set({ [k]: v } as Partial<TransportState>);
+  }
+
+  setVolume(v: number) {
+    this.synth?.setVolume(v);
+    this.set({ volume: v });
+  }
+
+  // -----------------------------------------------------------------------------------------
+
+  /** Tie `beat` to AudioContext `time`. With `keepCursor`, notes already scheduled are not scheduled again. */
+  private anchor(time: number, beat: number, keepCursor = false) {
+    this.anchorTime = time;
+    this.anchorBeat = beat;
+    if (keepCursor) return;
+    const evs = this.song?.events ?? [];
+    this.nextEvent = evs.findIndex((e) => e.start >= beat - 1e-4);
+    if (this.nextEvent < 0) this.nextEvent = evs.length;
+    const c = this.song?.click ?? 1;
+    this.nextClick = Math.ceil(beat / c - 1e-4) * c;
+  }
+
+  private stopClock() {
+    if (this.timer !== null) window.clearInterval(this.timer);
+    this.timer = null;
+    this.synth?.stopAll();
+  }
+
+  private timeOf(beat: number) {
+    return this.anchorTime + (beat - this.anchorBeat) / this.bps;
+  }
+
+  private tick = () => {
+    const song = this.song;
+    const ctx = this.ctx;
+    const synth = this.synth;
+    if (!song || !ctx || !synth || !this.state.playing) return;
+
+    const now = this.getBeat();
+    const loop = this.state.loop;
+    const end = loop ? loop.b : song.length;
+
+    if (now >= end) {
+      if (loop) {
+        this.loopPasses++;
+        if (this.state.autoSlowdown && this.state.speed < 1) {
+          this.set({ speed: Math.min(1, Math.round((this.state.speed + 0.05) * 100) / 100) });
+        }
+        synth.stopAll();
+        this.anchor(ctx.currentTime + 0.02, loop.a);
+      } else {
+        this.pausedBeat = song.length;
+        this.stopClock();
+        this.set({ playing: false });
+      }
+      return;
+    }
+
+    const horizon = now + LOOKAHEAD * this.bps;
+    const evs = song.events;
+    while (this.nextEvent < evs.length && evs[this.nextEvent].start < Math.min(horizon, end)) {
+      const ev = evs[this.nextEvent++];
+      const when = Math.max(ctx.currentTime, this.timeOf(ev.start));
+      for (const n of ev.notes) {
+        const dur = n.duration / this.bps;
+        synth.play(n, when, dur, this.lastMidiOnString.get(n.string) ?? null);
+        this.lastMidiOnString.set(n.string, n.midi);
+      }
+    }
+
+    if (this.state.metronome) {
+      while (this.nextClick < Math.min(horizon, end) - 1e-6) {
+        const b = this.nextClick;
+        this.nextClick += song.click;
+        synth.click(Math.max(ctx.currentTime, this.timeOf(b)), this.accentAt(b));
+      }
+    } else this.nextClick = Math.ceil(horizon / song.click) * song.click;
+  };
+
+  private auditionAt(beat: number) {
+    const song = this.song;
+    if (!song) return;
+    const ev = song.events.find((e) => Math.abs(e.start - beat) < 1e-3);
+    if (!ev) return;
+    const { ctx, synth } = this.ensureAudio();
+    const prev = song.events[ev.index - 1];
+    for (const n of ev.notes) {
+      const prevOnString = prev?.notes.find((p) => p.string === n.string);
+      synth.play(n, ctx.currentTime + 0.01, Math.max(0.35, n.duration / this.bps), prevOnString?.midi ?? null);
+    }
+  }
+}
+
+export const transport = new Transport();
+
+if (import.meta.env.DEV) (window as unknown as { fv: unknown }).fv = { transport };
