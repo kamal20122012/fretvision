@@ -1,5 +1,5 @@
-// MCP connector: lets the learner's own AI (Claude, ChatGPT, or any MCP client) find songs in the shared library,
-// or read new sheet music in their chat and add it. Every tool needs the user signed in to FretVision: the client
+// MCP connector: lets the learner's own AI (Claude, ChatGPT, or any MCP client) find songs, or read new
+// sheet music in their chat and add it to their own (private) songs. Every tool needs the user signed in to FretVision: the client
 // signs them in with Clerk (OAuth) on first use.
 // Stateless Streamable HTTP: a fresh server per request, which suits serverless functions.
 import type { Context } from 'hono';
@@ -26,7 +26,8 @@ When the user shares a photo or PDF of music (tab, guitar notation, piano or voc
    instead of transcribing it again.
 2. Otherwise call how_to_transcribe once to get the transcription rules.
 3. Read the music yourself and call add_song_to_library with every note.
-4. Give the user the link it returns.`;
+4. Give the user the link it returns.
+A song you add is private to the user. Set publish: true only when they ask to share it with the FretVision community.`;
 
 const GUIDE = `${SYSTEM_PROMPT}
 
@@ -39,7 +40,10 @@ Fix and resend if the tool reports problems.`;
 
 const link = (appUrl: string, s: SongSummary) => `${appUrl}/?song=${s.id}`;
 const describe = (appUrl: string, s: SongSummary) =>
-  `- "${s.title}"${s.artist ? ` by ${s.artist}` : ''}: ${s.notes} notes, ${s.measures} measures, from ${s.source_kind}. ${link(appUrl, s)}`;
+  `- "${s.title}"${s.artist ? ` by ${s.artist}` : ''}: ${s.notes} notes, ${s.measures} measures, ${s.mine ? (s.visibility === 'public' ? 'theirs, published' : 'theirs, private') : 'from the community'}. ${link(appUrl, s)}`;
+/** What a chat gets to see of a song. */
+const brief = (appUrl: string, { riff: _riff, ...s }: SongSummary) => ({ ...s, url: link(appUrl, s as SongSummary) });
+const userOf = (extra: { authInfo?: AuthInfo }) => (isClerkAuthInfo(extra.authInfo) ? extra.authInfo.extra.userId : null);
 
 function buildServer(appUrl: string) {
   const server = new McpServer({ name: 'fretvision', version: '1.1.0' }, { instructions: INSTRUCTIONS });
@@ -49,16 +53,16 @@ function buildServer(appUrl: string) {
     {
       title: 'Search the FretVision library',
       description:
-        'Find songs already transcribed in the shared FretVision library, by title and/or artist (typos are fine). Always search before transcribing a new sheet, so the same piece is not added twice.',
+        'Find songs already transcribed in FretVision, by title and/or artist (typos are fine): the user\'s own songs and the ones the community published. Always search before transcribing a new sheet, so the same piece is not added twice.',
       inputSchema: { query: z.string().max(200).describe('Title and/or artist, e.g. "lagrima tarrega"') },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async ({ query }) => {
-      const found = await searchSongs(query, null, 10);
+    async ({ query }, extra) => {
+      const found = await searchSongs(query, userOf(extra), 'all', 10);
       const text = found.length
         ? `Songs in the library matching "${query}". Give the user the link of the one they want:\n${found.map((s) => describe(appUrl, s)).join('\n')}`
         : `Nothing in the library matches "${query}". To add it, call how_to_transcribe, read the music and call add_song_to_library.`;
-      return { content: [{ type: 'text', text }], structuredContent: { results: found.map((s) => ({ ...s, url: link(appUrl, s) })) } };
+      return { content: [{ type: 'text', text }], structuredContent: { results: found.map((s) => brief(appUrl, s)) } };
     },
   );
 
@@ -66,7 +70,7 @@ function buildServer(appUrl: string) {
     'how_to_transcribe',
     {
       title: 'How to transcribe for FretVision',
-      description: 'Rules for reading sheet music into FretVision: timing, pitch, strings and frets, techniques, sections, and the note format open_in_fretvision expects. Call this before open_in_fretvision.',
+      description: 'Rules for reading sheet music into FretVision: timing, pitch, strings and frets, techniques, sections, and the note format add_song_to_library expects. Call this before add_song_to_library.',
       inputSchema: {},
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -78,7 +82,7 @@ function buildServer(appUrl: string) {
     {
       title: 'Add a song to FretVision',
       description:
-        'Add a transcribed piece of music to FretVision and get a link that opens it as a 3D guitar lesson (fretting hand, tab, playback). Follow the rules from how_to_transcribe. If a song with a similar title is already in the library, nothing is saved and the matches come back: ask the user, and call again with confirmed_new: true only if theirs is a different piece or arrangement.',
+        'Add a transcribed piece of music to the user\'s own songs in FretVision and get a link that opens it as a 3D guitar lesson (fretting hand, tab, playback). It is private to them unless publish is true. Follow the rules from how_to_transcribe. If a song with a similar title is already there, nothing is saved and the matches come back: ask the user, and call again with confirmed_new: true only if theirs is a different piece or arrangement.',
       inputSchema: {
         title: z.string().min(1).max(200),
         artist: z.string().max(200).default(''),
@@ -95,6 +99,10 @@ function buildServer(appUrl: string) {
           .describe('Practice sections covering every measure'),
         warnings: z.array(z.string()).default([]).describe('Anything unclear, assumed or simplified'),
         notes_text: z.string().max(400_000).describe(`Every note, one per line. ${NOTES_TEXT_HELP}`),
+        publish: z
+          .boolean()
+          .default(false)
+          .describe('true only if the user asked to share this song with everyone on FretVision. Otherwise it stays private to them.'),
         confirmed_new: z
           .boolean()
           .default(false)
@@ -129,16 +137,16 @@ function buildServer(appUrl: string) {
       if (problems.length) {
         return { isError: true, content: [{ type: 'text', text: `The song has problems, fix them and call again:\n- ${problems.join('\n- ')}` }] };
       }
-      const result = await saveSong(song, { ownerId: authInfo.extra.userId, force: a.confirmed_new });
+      const result = await saveSong(song, { ownerId: authInfo.extra.userId, force: a.confirmed_new, visibility: a.publish ? 'public' : 'private' });
       if (result.kind === 'similar') {
         return {
           content: [
             {
               type: 'text',
-              text: `Not saved yet: the library already has songs with a similar title.\n${result.matches.map((s) => describe(appUrl, s)).join('\n')}\nAsk the user whether one of these is the piece they want. If theirs is a different piece or arrangement, call add_song_to_library again with confirmed_new: true.`,
+              text: `Not saved yet: there are already songs with a similar title.\n${result.matches.map((s) => describe(appUrl, s)).join('\n')}\nAsk the user whether one of these is the piece they want. If theirs is a different piece or arrangement, call add_song_to_library again with confirmed_new: true.`,
             },
           ],
-          structuredContent: { saved: false, similar: result.matches.map((s) => ({ ...s, url: link(appUrl, s) })) },
+          structuredContent: { saved: false, similar: result.matches.map((s) => brief(appUrl, s)) },
         };
       }
       if (result.kind === 'quota') {
@@ -147,7 +155,7 @@ function buildServer(appUrl: string) {
           content: [
             {
               type: 'text',
-              text: `Not saved: this song has ${result.needed} notes, and the user's songs in the FretVision library already use ${result.used} of their ${result.limit}-note allowance. Tell the user; they can remove songs they shared (in FretVision, Song library) to make room, or send a shorter section.`,
+              text: `Not saved: this song has ${result.needed} notes, and the user's songs in FretVision already use ${result.used} of their ${result.limit}-note allowance. Tell the user; they can delete songs (in FretVision, My songs) to make room, or send a shorter section.`,
             },
           ],
         };
@@ -155,9 +163,9 @@ function buildServer(appUrl: string) {
       const url = link(appUrl, result.song);
       const text =
         result.kind === 'duplicate'
-          ? `These exact notes are already in the library as "${result.song.title}", so nothing new was saved. Give the user this link: ${url}`
-          : `Saved "${song.title}" (${result.song.notes} notes, ${result.song.measures} measures) to the library. Give the user this link to open it in FretVision: ${url}`;
-      return { content: [{ type: 'text', text }], structuredContent: { saved: result.kind === 'saved', url, notes: result.song.notes, measures: result.song.measures } };
+          ? `These exact notes are already in the user's songs as "${result.song.title}", so nothing new was saved. Give the user this link: ${url}`
+          : `Saved "${song.title}" (${result.song.notes} notes, ${result.song.measures} measures) to the user's songs, ${result.song.visibility === 'public' ? 'published to the community' : a.publish ? 'kept private because the same notes are already published by someone' : 'private to them'}. Give the user this link to open it in FretVision: ${url}`;
+      return { content: [{ type: 'text', text }], structuredContent: { saved: result.kind === 'saved', visibility: result.song.visibility, url, notes: result.song.notes, measures: result.song.measures } };
     },
   );
   return server;

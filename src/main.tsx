@@ -34,6 +34,7 @@ function App() {
   const open = (raw: RawSong, id: string) => {
     const s = prepareSong(raw, id);
     transport.load(s);
+    transport.warmUp();
     setSong(s);
   };
 

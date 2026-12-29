@@ -1,6 +1,7 @@
 // The practice transport: one clock for audio, the 3D scene and the tab.
 // Time is measured in beats (quarter notes). Scheduling uses the usual lookahead pattern on the AudioContext clock.
-import type { NoteEvent, Song } from '../types';
+import type { Note, NoteEvent, Song } from '../types';
+import { findSlurs, slideSeconds, type Slur } from '../engine/expression';
 import { GuitarSynth } from './synth';
 
 export interface TransportState {
@@ -14,6 +15,7 @@ export interface TransportState {
 }
 
 const LOOKAHEAD = 0.12; // seconds
+const STRUM = 0.013; // seconds between the strings of a strummed chord
 const TICK_MS = 25;
 
 class Transport {
@@ -37,7 +39,12 @@ class Transport {
   private nextClick = 0;
   private timer: number | null = null;
   private listeners = new Set<() => void>();
-  private lastMidiOnString = new Map<number, number>();
+  // Notes that grow out of a ringing note, the notes they grow out of, and the slides (which set off early).
+  private slurs = new Map<number, Slur>();
+  private slurredOn = new Set<number>();
+  private slides: Note[] = [];
+  private nextSlide = 0;
+  private starting = false; // play was pressed while the audio thread was still loading
   private loopPasses = 0;
   private countInUntil = 0;
   private countInClick = 0.5; // seconds per count-in click
@@ -60,7 +67,7 @@ class Transport {
       this.ctx = new AudioContext({ latencyHint: 'interactive' });
       this.synth = new GuitarSynth(this.ctx);
       this.synth.setVolume(this.state.volume);
-      if (this.song) this.synth.prepare(this.song.notes);
+      this.synth.loaded.catch((e) => console.error('Sound could not start', e));
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
     return { ctx: this.ctx, synth: this.synth! };
@@ -81,12 +88,24 @@ class Transport {
 
   load(song: Song | null) {
     this.preview = null;
+    this.starting = false;
     this.stopClock();
-    this.song = song;
+    this.setSong(song);
     this.pausedBeat = 0;
     this.loopPasses = 0;
     this.set({ playing: false, loop: null });
-    if (song && this.synth) this.synth.prepare(song.notes);
+  }
+
+  private setSong(song: Song | null) {
+    this.song = song;
+    this.slurs = song ? findSlurs(song) : new Map();
+    this.slurredOn = new Set([...this.slurs.values()].map((s) => s.from.id));
+    this.slides = song ? song.notes.filter((n) => this.slurs.get(n.id)?.kind === 'slide') : [];
+  }
+
+  /** Get the sound ready ahead of the first play (call from a click, when a lesson opens). */
+  warmUp() {
+    this.ensureAudio();
   }
 
   /** Swap in a rebuilt version of the same song (same timeline), keeping the playhead. */
@@ -94,9 +113,8 @@ class Transport {
     const beat = Math.max(0, this.getBeat());
     this.stopClock();
     this.endGlide();
-    this.song = song;
+    this.setSong(song);
     this.pausedBeat = Math.min(beat, song.length);
-    if (this.synth) this.synth.prepare(song.notes);
     this.set({ playing: false });
   }
 
@@ -123,6 +141,17 @@ class Transport {
     if (!this.song || this.state.playing) return;
     this.endGlide();
     const { ctx, synth } = this.ensureAudio();
+    if (!synth.ready) {
+      if (this.starting) return;
+      this.starting = true;
+      const go = () => {
+        if (!this.starting) return;
+        this.starting = false;
+        this.play();
+      };
+      void synth.loaded.then(go, () => (this.starting = false));
+      return;
+    }
     let from = this.pausedBeat;
     if (from >= this.song.length - 0.01) from = this.state.loop?.a ?? 0;
     if (this.state.loop && (from < this.state.loop.a || from >= this.state.loop.b)) from = this.state.loop.a;
@@ -168,6 +197,7 @@ class Transport {
   }
 
   pause() {
+    this.starting = false;
     this.endGlide();
     if (!this.state.playing) return;
     this.pausedBeat = Math.max(0, this.getBeat());
@@ -283,6 +313,8 @@ class Transport {
     const evs = this.song?.events ?? [];
     this.nextEvent = evs.findIndex((e) => e.start >= beat - 1e-4);
     if (this.nextEvent < 0) this.nextEvent = evs.length;
+    this.nextSlide = this.slides.findIndex((n) => n.start > beat + 1e-4);
+    if (this.nextSlide < 0) this.nextSlide = this.slides.length;
     const c = this.song?.click ?? 1;
     this.nextClick = Math.ceil(beat / c - 1e-4) * c;
   }
@@ -328,11 +360,24 @@ class Transport {
     while (this.nextEvent < evs.length && evs[this.nextEvent].start < Math.min(horizon, end)) {
       const ev = evs[this.nextEvent++];
       const when = Math.max(ctx.currentTime, this.timeOf(ev.start));
+      // Beats lean a little, as a player's hand does; chords are strummed from the low strings up.
+      const vel = [0.7, 0.8, 0.92][this.accentAt(ev.start)];
+      const picked = ev.notes.filter((n) => !this.slurs.has(n.id)).sort((x, y) => y.string - x.string);
+      const gap = picked.length > 2 ? STRUM : picked.length === 2 ? STRUM / 3 : 0;
       for (const n of ev.notes) {
-        const dur = n.duration / this.bps;
-        synth.play(n, when, dur, this.lastMidiOnString.get(n.string) ?? null);
-        this.lastMidiOnString.set(n.string, n.midi);
+        const slur = this.slurs.get(n.id);
+        const at = when + (slur ? 0 : picked.indexOf(n) * gap);
+        synth.play(n, at, n.duration / this.bps, { slur, slurredOn: this.slurredOn.has(n.id), vel: vel * (picked.length > 2 ? 0.75 : 1) });
       }
+    }
+    // Slides leave the first note early, so they are scheduled by when they set off.
+    while (this.nextSlide < this.slides.length) {
+      const n = this.slides[this.nextSlide];
+      const { from } = this.slurs.get(n.id)!;
+      const d = slideSeconds(n.fret - from.fret, (n.start - from.start) / this.bps);
+      if (n.start >= end || n.start - d * this.bps >= horizon) break;
+      this.nextSlide++;
+      synth.glide(from, n, Math.max(ctx.currentTime, this.timeOf(n.start) - d), d);
     }
 
     if (this.state.metronome) {
@@ -349,12 +394,8 @@ class Transport {
     if (!song) return;
     const ev = song.events.find((e) => Math.abs(e.start - beat) < 1e-3);
     if (!ev) return;
-    const { ctx, synth } = this.ensureAudio();
-    const prev = song.events[ev.index - 1];
-    for (const n of ev.notes) {
-      const prevOnString = prev?.notes.find((p) => p.string === n.string);
-      synth.play(n, ctx.currentTime + 0.01, Math.max(0.35, n.duration / this.bps), prevOnString?.midi ?? null);
-    }
+    const { synth } = this.ensureAudio();
+    for (const n of ev.notes) synth.audition(n, Math.max(0.35, n.duration / this.bps), this.slurs.get(n.id) ?? null);
   }
 }
 

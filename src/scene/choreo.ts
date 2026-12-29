@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import type { Note, Song } from '../types';
 import { fretX, pressX, stringY, stringZ } from '../engine/guitar';
+import { bendCurve, slideSeconds, smooth } from '../engine/expression';
 
 export interface Placement {
   finger: number;
@@ -18,6 +19,7 @@ export interface Placement {
   notes: Note[]; // notes played from this placement (empty for a bend-support finger)
   support: Placement | null; // bend-support finger: follows this placement's bend
   slideFrom: Placement | null;
+  slideTo: Placement | null; // the finger stays down and slides on to this one, arriving on its beat
   hammer: boolean;
   xOff: number; // small stagger when two fingers share a fret
   share: number; // fingers on the same fret at once: 0 alone, else 1 + how many higher fingers share it
@@ -71,6 +73,7 @@ export function buildChoreo(song: Song): Choreo {
         notes: ns,
         support: null,
         slideFrom: null,
+        slideTo: null,
         hammer: ns[0].technique === 'hammer_on',
         xOff: 0,
         share: 0,
@@ -142,6 +145,7 @@ export function buildChoreo(song: Song): Choreo {
       }
       if (prev && p.notes[0].technique.startsWith('slide') && prev.string === p.string && !prev.flat && prev.release >= p.start - 1e-6) {
         p.slideFrom = prev;
+        prev.slideTo = p;
         prev.release = p.start;
       }
       fingers[f].push(p);
@@ -185,6 +189,7 @@ export function buildChoreo(song: Song): Choreo {
           notes: [],
           support: p,
           slideFrom: null,
+          slideTo: null,
           hammer: false,
           xOff: 0,
           share: 0,
@@ -231,33 +236,16 @@ function lastStartLE(list: Placement[], t: number) {
 }
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
-const smooth = (t: number) => t * t * (3 - 2 * t);
 const easeIn = (t: number) => t * t;
 
-/** 0..1 bend amount over a note's life, matching the audio's pitch curve. */
-export function bendAmount(n: Note, beat: number): number {
-  const t = (beat - n.start) / n.duration;
-  if (t < 0 || t > 1.4) return 0;
-  switch (n.technique) {
-    case 'bend':
-      return smooth(clamp01((t - 0.08) / 0.32));
-    case 'bend_release':
-      return t < 0.6 ? smooth(clamp01((t - 0.03) / 0.27)) : 1 - smooth(clamp01((t - 0.6) / 0.3));
-    case 'prebend_release':
-      return t < 0.25 ? 1 : 1 - smooth(clamp01((t - 0.25) / 0.45));
-    default:
-      return 0;
-  }
-}
-
 /** Sideways string displacement (cm) for bends and vibrato on the note sounding from placement p. */
-function sideways(p: Placement, beat: number, seconds: number): number {
+function sideways(p: Placement, beat: number, spb: number, seconds: number): number {
   const src = p.support ?? p;
   let note: Note | null = null;
   for (const n of src.notes) if (n.start <= beat + 1e-6) note = n;
   if (!note) return 0;
   let z = 0;
-  if (note.bend > 0) z += (note.string <= 4 ? 1 : -1) * bendAmount(note, beat) * note.bend * 0.42;
+  if (note.bend > 0) z += (note.string <= 4 ? 1 : -1) * bendCurve(note.technique, (beat - note.start) * spb, note.duration * spb) * note.bend * 0.42;
   if (note.technique === 'vibrato') {
     const t = (beat - note.start) / note.duration;
     if (t >= 0 && t <= 1.3) z += Math.sin(seconds * Math.PI * 2 * 5.6) * 0.13 * clamp01(t * 3);
@@ -290,13 +278,14 @@ function sharedPressX(fret: number, rank: number, n: number) {
 
 function pressedPoint(p: Placement, beat: number, spb: number, seconds: number, out = new THREE.Vector3()) {
   let x = (p.flat ? pressX(p.fret) : p.share ? sharedPressX(p.fret, p.share - 1, p.shareN) : fingerPressX(p.fret, p.finger)) + p.xOff;
-  if (p.slideFrom && beat >= p.start) {
-    const dur = Math.min(0.15, (p.notes[0]?.duration ?? 1) * spb * 0.45);
-    const k = smooth(clamp01(((beat - p.start) * spb) / dur));
-    const x0 = fingerPressX(p.slideFrom.fret, p.finger);
-    x = x0 + (x - x0) * k;
+  if (p.slideTo) {
+    const to = p.slideTo;
+    const from = p.notes[p.notes.length - 1];
+    const dur = slideSeconds(to.fret - p.fret, (to.start - from.start) * spb);
+    const k = smooth(clamp01(1 - ((to.start - beat) * spb) / Math.max(0.01, dur)));
+    x += (fingerPressX(to.fret, p.finger) - x) * k;
   }
-  const z = p.flat ? stringZ(p.string, x) + 0.3 : stringZ(p.string, x) + sideways(p, beat, seconds);
+  const z = p.flat ? stringZ(p.string, x) + 0.3 : stringZ(p.string, x) + sideways(p, beat, spb, seconds);
   return out.set(x, PRESS_Y, z);
 }
 

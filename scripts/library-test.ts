@@ -1,46 +1,57 @@
-// Checks the shared library against the real database: save, exact duplicate, similar title, search, delete.
-// Usage: npx tsx scripts/library-test.ts   (needs DATABASE_URL, e.g. from .env.local)
-import '../server/env.js';
+// Checks saving, privacy, publishing, search, limits and the upgrade from the old all-public table.
+// Runs on an in-memory Postgres, so it never touches real songs. Usage: npx tsx scripts/library-test.ts
 import { DEMOS } from '../src/demos.js';
-import { deleteSong, saveSong, searchSongs, similarSongs } from '../server/songs.js';
+import { deleteSong, findBySource, fingerprint, loadSong, saveSong, searchSongs, setVisibility, similarSongs, usageFor } from '../server/songs.js';
+import { useMemoryDb } from '../server/memoryDb.js';
 
-const owner = 'library-test-script';
-const base = DEMOS[3];
-const song = { ...base, title: `Zz Test Bumblebee ${Date.now() % 100000}` };
-const ids: string[] = [];
-const check = (label: string, ok: boolean, detail = '') => console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}${detail ? `  (${detail})` : ''}`);
+let failed = 0;
+const check = (label: string, ok: boolean, detail: unknown = '') => {
+  if (!ok) failed++;
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}${detail !== '' ? `  (${detail})` : ''}`);
+};
+const db = await useMemoryDb();
 
-const first = await saveSong(song, { ownerId: owner, force: true });
-check('saves a new song', first.kind === 'saved', first.kind);
-if (first.kind === 'saved') ids.push(first.song.id);
+// The table as it was before songs could be private, with one song in it.
+await db.exec(`create extension if not exists pg_trgm;
+  create table songs (id text primary key, title text not null, artist text not null default '', search text not null, fingerprint text not null unique,
+  source_hash text, note_count int not null, measures int not null, tempo real not null, source_kind text not null, song jsonb not null, owner_id text,
+  created_at timestamptz not null default now(), opens int not null default 0)`);
+const old = DEMOS[0];
+await db.query('insert into songs values ($1,$2,$3,$4,$5,null,$6,4,76,$7,$8,$9)', ['abcdefghijkm', old.title, old.artist, 'blues bend workout', fingerprint(old), old.notes.length, old.source_kind, JSON.stringify(old), 'ann']);
+check('upgrade: an old song is kept and becomes private', (await searchSongs('', 'ann', 'mine'))[0]?.visibility === 'private');
+check('upgrade: others no longer see it', (await searchSongs('', 'bob')).length === 0);
 
-const again = await saveSong({ ...song, title: 'Completely different name' }, { ownerId: 'someone-else' });
-check('same notes under another title → duplicate', again.kind === 'duplicate', again.kind);
+const song = { ...DEMOS[3], title: 'Bumblebee Test', artist: 'Rimsky' };
+const hash = 'a'.repeat(64);
+const a = await saveSong(song, { ownerId: 'ann', sourceHash: hash });
+const id = a.kind === 'saved' ? a.song.id : '';
+check('a new song is saved as private', a.kind === 'saved' && a.song.visibility === 'private');
+check('its owner can open it', (await loadSong(id, 'ann'))?.mine === true);
+check('nobody else can open it', (await loadSong(id, 'bob')) === null && (await loadSong(id, null)) === null);
+check('nobody else finds it by search', (await searchSongs('bumblebee', 'bob')).length === 0 && (await searchSongs('bumblebee', null)).length === 0);
+check('nobody else finds it by similar title', (await similarSongs('Bumblebee Test', 'Rimsky', 'bob')).length === 0);
+check('nobody else finds it by its pages', (await findBySource(hash, 'bob')) === null && (await findBySource(hash, 'ann'))?.id === id);
+const b = await saveSong(song, { ownerId: 'bob' });
+check('the same notes saved by someone else reveal nothing', b.kind === 'saved' && b.song.mine);
+check('the same notes twice for one person → duplicate', (await saveSong({ ...song, title: 'Other name' }, { ownerId: 'ann' })).kind === 'duplicate');
 
-const shifted = { ...song, title: song.title.replace('Bumblebee', 'Bumble bee'), notes: song.notes.map((n) => ({ ...n })).slice(1) };
-const similar = await saveSong(shifted, { ownerId: owner });
-check('similar title, different notes → asks first', similar.kind === 'similar', similar.kind === 'similar' ? similar.matches.map((m) => m.title).join(', ') : similar.kind);
+check('someone else cannot publish it', (await setVisibility(id, 'bob', 'public')).kind === 'missing' && (await loadSong(id, 'cat')) === null);
+check('publishing makes it public', (await setVisibility(id, 'ann', 'public')).kind === 'saved' && (await loadSong(id, 'cat'))?.mine === false);
+check('community search finds it, typos included', (await searchSongs('bumblbee tset', 'cat', 'public'))[0]?.id === id);
+check('lists carry the opening riff', (await searchSongs('bumblebee', 'cat', 'public'))[0]?.riff.length > 5);
+check('publishing the same notes again → duplicate', (await setVisibility(b.kind === 'saved' ? b.song.id : '', 'bob', 'public')).kind === 'duplicate');
+const c = await saveSong({ ...song, title: 'Bumble bee test', notes: song.notes.slice(1) }, { ownerId: 'cat', force: true });
+const cid = c.kind === 'saved' ? c.song.id : '';
+check('publishing a similar title asks first', (await setVisibility(cid, 'cat', 'public')).kind === 'similar');
+check('…and goes through when confirmed', (await setVisibility(cid, 'cat', 'public', true)).kind === 'saved');
+check('saving a similar title asks first', (await saveSong({ ...song, notes: song.notes.slice(2) }, { ownerId: 'dan' })).kind === 'similar');
+check('making it private hides it again', (await setVisibility(id, 'ann', 'private')).kind === 'saved' && (await loadSong(id, 'cat')) === null);
+const p = await saveSong({ ...DEMOS[2], title: 'Straight to public' }, { ownerId: 'ann', visibility: 'public' });
+check('save and publish in one go', p.kind === 'saved' && p.song.visibility === 'public');
 
-const forced = await saveSong(shifted, { ownerId: owner, force: true });
-check('confirmed new → saved', forced.kind === 'saved', forced.kind);
-if (forced.kind === 'saved') ids.push(forced.song.id);
-
-const typo = await searchSongs('zz tset bumblbee');
-check('typo-tolerant search finds it', typo.some((s) => ids.includes(s.id)), `${typo.length} results`);
-const sim = await similarSongs('Flight of the bumble bee', '');
-console.log('      similar to "Flight of the bumble bee":', sim.map((s) => s.title));
-
-// Note allowance: with room for only one copy, a second, different song is refused until the first is removed.
-process.env.NOTE_QUOTA = String(song.notes.length + 5);
-const other = { ...DEMOS[2], title: `Zz Test Quota ${Date.now() % 100000}` };
-const quotaOwner = 'library-test-quota';
-const q1 = await saveSong(song.notes.length ? { ...song, title: song.title + ' q', notes: song.notes.slice(2) } : song, { ownerId: quotaOwner, force: true });
-check('fits in the allowance → saved', q1.kind === 'saved', q1.kind);
-const q2 = await saveSong(other, { ownerId: quotaOwner, force: true });
-check('over the allowance → refused', q2.kind === 'quota', q2.kind === 'quota' ? `${q2.used}+${q2.needed} > ${q2.limit}` : q2.kind);
-if (q1.kind === 'saved') check('removing a song frees room', (await deleteSong(q1.song.id, quotaOwner)) && (await saveSong(other, { ownerId: quotaOwner, force: true })).kind === 'saved');
-for (const s of await searchSongs('zz test quota')) await deleteSong(s.id, quotaOwner);
+process.env.NOTE_QUOTA = String((await usageFor('bob')).used + 5);
+check('over the note limit → refused', (await saveSong({ ...DEMOS[1], title: 'Too many' }, { ownerId: 'bob', force: true })).kind === 'quota');
 delete process.env.NOTE_QUOTA;
-
-check('someone else cannot delete', !(await deleteSong(ids[0], 'someone-else')));
-for (const id of ids) check(`owner deletes ${id}`, await deleteSong(id, owner));
+check('someone else cannot delete', !(await deleteSong(id, 'bob')));
+check('the owner can', await deleteSong(id, 'ann'));
+process.exit(failed ? 1 : 0);

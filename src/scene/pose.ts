@@ -3,7 +3,6 @@
 import type { NoteEvent, Song } from '../types';
 import { buildChoreo, fingerAt, handFretAt, stringPresses, type Choreo, type FingerState, type StringPress } from './choreo';
 
-export { bendAmount } from './choreo';
 export type { FingerState, StringPress };
 
 export interface Pose {

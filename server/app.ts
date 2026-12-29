@@ -2,7 +2,7 @@
 import { Hono, type Context } from 'hono';
 import { authConfigured, userIdFrom } from './auth.js';
 import { authorizationServerMetadata, handleMcp, protectedResourceMetadata } from './mcp.js';
-import { connectorUseFor, deleteSong, findBySource, loadSong, saveSong, searchSongs, usageFor } from './songs.js';
+import { connectorUseFor, deleteSong, findBySource, loadSong, saveSong, searchSongs, setVisibility, usageFor, type Scope } from './songs.js';
 import { hasServerKey, MODEL, transcribeWithServerKey } from './transcribe.js';
 import { songProblems } from '../src/ai/songInput.js';
 import type { RawSong } from '../src/types.js';
@@ -33,11 +33,13 @@ app.post('/api/transcribe', async (c) => {
   return transcribeWithServerKey(c);
 });
 
-// The shared library: signed-in users only.
+// Songs: the user's own (scope=mine), the published ones (scope=public), or both.
 app.get('/api/library', async (c) => {
   const userId = await requireUser(c);
   if (typeof userId !== 'string') return userId;
-  const results = await searchSongs(c.req.query('q') ?? '', userId, Math.min(50, Number(c.req.query('limit')) || 20));
+  const asked = c.req.query('scope');
+  const scope: Scope = asked === 'mine' || asked === 'public' ? asked : 'all';
+  const results = await searchSongs(c.req.query('q') ?? '', userId, scope, Math.min(200, Math.max(1, Number(c.req.query('limit')) || 20)));
   return c.json({ results });
 });
 
@@ -49,6 +51,7 @@ app.get('/api/library/source/:hash', async (c) => {
   return c.json({ song });
 });
 
+// Save a song to the user's own songs. It stays private until they publish it.
 app.post('/api/library', async (c) => {
   const userId = await requireUser(c);
   if (typeof userId !== 'string') return userId;
@@ -61,7 +64,18 @@ app.post('/api/library', async (c) => {
   return c.json(result, result.kind === 'similar' || result.kind === 'quota' ? 409 : 200);
 });
 
-// How much of the user's note allowance their shared songs use.
+// Publish one of the user's songs, or make it private again.
+app.patch('/api/library/:id', async (c) => {
+  const userId = await requireUser(c);
+  if (typeof userId !== 'string') return userId;
+  const body = await c.req.json().catch(() => null);
+  if (body?.visibility !== 'public' && body?.visibility !== 'private') return c.json({ error: 'visibility must be "public" or "private".' }, 400);
+  const result = await setVisibility(c.req.param('id'), userId, body.visibility, body.force === true);
+  if (result.kind === 'missing') return c.json({ error: 'That song is not one of yours.' }, 404);
+  return c.json(result, result.kind === 'similar' ? 409 : 200);
+});
+
+// How much of the user's note allowance their songs use.
 app.get('/api/library/usage', async (c) => {
   const userId = await requireUser(c);
   if (typeof userId !== 'string') return userId;
@@ -86,8 +100,8 @@ app.delete('/api/library/:id', async (c) => {
 app.get('/api/songs/:id', async (c) => {
   const user = await requireUser(c);
   if (typeof user !== 'string') return user;
-  const song = await loadSong(c.req.param('id'));
-  return song ? c.json({ song }) : c.json({ error: 'Song not found. The link may be mistyped, or the song was removed.' }, 404);
+  const found = await loadSong(c.req.param('id'), user);
+  return found ? c.json(found) : c.json({ error: 'This song is private or was removed. Ask the person who sent the link to publish it.' }, 404);
 });
 
 // MCP connector, and the OAuth discovery documents that let Claude / ChatGPT sign the user in with Clerk.
