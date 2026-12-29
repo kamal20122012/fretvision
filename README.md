@@ -45,7 +45,7 @@ Project `fretvision` (https://fretvision.vercel.app), with Neon and Clerk from t
 | Choosing a string and fret for each note: Viterbi over the events so the hand moves as little as possible; legato notes stay on one string, bends go on strings that can bend | `src/engine/prepare.ts` |
 | Choosing fingers: a second Viterbi over hand position (one finger per fret), barres, ring-finger bends, held chord shapes | `src/engine/prepare.ts` |
 | Tempo and meter: the reader reports which note the BPM counts (♩. = 46 in 6/8 is ♩ = 69); the click and count-in follow the felt pulse (6/8 counts 1–6, accents on 1 and 4). Click the tempo chip to correct it; the fix is saved with the song | `server/prompt.ts`, `src/engine/prepare.ts`, `src/audio/transport.ts` |
-| Hand moves: open-string passages leave the hand free and relaxed, and every change of position becomes a cue (tab mark, a target box on the neck, "Shift up 2 to fret 7, keep your ring finger on G and slide it" on the card). Stepping with → shows the move in slow motion | `src/engine/prepare.ts` (`findShifts`), `src/ui/music.ts`, `src/scene/Markers.tsx` |
+| Hand moves: open-string passages leave the hand free and relaxed, and every change of position becomes a cue ("Shift up 2 to fret 7, keep your ring finger on G and slide it"). Stepping with → shows the move in slow motion | `src/engine/prepare.ts` (`findShifts`), `src/ui/music.ts`, `src/ui/Say.tsx` |
 | Finger choreography: each finger's placements (press, hold, release), then lift → arc → hover → land on the beat; pull-off flicks, hammer-ons from higher, slides on the string, bend helpers | `src/scene/choreo.ts` |
 | Hand rig: rigid palm with fixed knuckles, fixed-length bones with real joint limits and coupled curl, palm pose solved each frame so every pressing finger reaches, critically damped motion | `src/scene/rig.ts`, `src/scene/Hand.tsx` |
 | Hand check: plays every demo headless and reports fingertip error, joint limits, neck collisions, speeds (`npx tsx scripts/hand-check.ts [speed]`) | `scripts/hand-check.ts` |
@@ -57,7 +57,9 @@ Built-in exercises live in `src/demos.ts`. Songs you read are saved privately to
 
 ## Landing page
 
-Signed-out visitors see `src/ui/Landing.tsx` (styles in `src/landing.css`). The hero is the real 3D lesson: `transport.startPreview()` plays the demos on a silent clock (no audio, so it runs before any click), and `<Stage cinematic>` films it with a slow drifting camera. On the first visit of a session a sheet of tab is read by a sweeping line and dissolves into the hand; with reduced motion the intro is skipped and the camera holds still. Palette (`src/styles.css`): a pale blue room, white surfaces, dark ink, and red for playing and the main action; the four finger colours always mean a finger. Type: Archivo (expanded for headlines).
+**Six lines.** The six printed lines of the tab run off the page and become the six strings. Landing, home and lesson are the same desk (`src/ui/Desk.tsx`): guitar on the left, page on the right, on a phone turned upright like a chord diagram. The page never moves to suit the camera: `src/scene/seam.ts` solves the camera every frame so the strings meet the lines at the edge of the page. Black is print, ultramarine is the hand and whatever is sounding, and there are no other colours. Type: Archivo at its normal width. All styles are in `src/styles.css`; `src/home.css` holds the AI setup and onboarding.
+
+On the landing page `transport.startPreview()` plays an exercise on a silent clock (no audio, so it runs before any click). Once per visit the guitar grows out of a bare page; with reduced motion it is simply there.
 
 ## First run and AI setup
 
@@ -69,11 +71,11 @@ MCP sign-in is OAuth through Clerk: unauthenticated calls get a 401 pointing to 
 
 ## Lesson screen
 
-`src/ui/Player.tsx`, styles in `src/player.css`. Left rail: "Play now" (which finger, string and fret, plus technique tips and hand moves), then the sections as a set list with a loop button each. Centre: the 3D stage with a finger-colour key, over the tab printed on paper. Top bar: camera angles, a View menu for the display toggles, and a keyboard-shortcuts list. Bottom: timeline, practice toggles (loop, click, count-in, trainer), play controls, speed and volume. Ink marks whatever is selected and red is play and the playhead; the finger colours are used only for fingers.
+`src/ui/Player.tsx`. `Sheet.tsx` draws the page and everything on the neck: the next number is one black disc from the page to its fret, leaving as the note before it sounds; the note after it is marked smaller; a bend, slur or slide is drawn as the movement and named before it comes. `Say.tsx` says the same in a sentence. Pull the page to move the song by hand. "Wait for me" holds at every note until Space or a tap. The views are in the header and everything else is under More (`More.tsx`).
 
 ## Shortcuts
 
-Space play/pause · ←/→ previous/next note · Shift+←/→ back/forward a bar · L loop the current section · M metronome · −/+ speed · 1–4 camera · H see-through hand. Shift-drag on the timeline loops any range of bars.
+Space play/pause (next note while waiting) · ←/→ previous/next note · Shift+←/→ back/forward a bar · Home start · W wait for me · L loop · M metronome · −/+ speed · 1–5 view · H see-through hand. Drag the song line to move, Shift-drag to loop any bars.
 
 ## Hand realism
 
@@ -90,9 +92,9 @@ The fretting hand is tuned to measured guitar and hand data, not to taste:
 
 ## Reading the board
 
-- **Now:** a solid disc in the finger's colour with the finger number, where the fingertip presses; open strings get a `0` at the nut.
-- **Next:** a hollow numbered disc with a thin ring that closes as the note arrives (drawn over the hand so it's never hidden).
-- **Later:** a small faint dot for the note after next.
-- **Which string:** the sounding part of the string glows in the finger's colour (from the fret, or the whole string if open) and pre-lights just before it's played; the string names next to the nut light up; a tag over the soundhole names the string to pluck (`e`, `B · open`, …), pinned to the edge of the view when the soundhole is off-screen. A fretted note's marker goes away once its finger leaves it.
+- **Now:** the disc turns ultramarine and fades as the finger presses, and the fingertip pales. White numbers on the hand are always fingers, numbers in discs are always frets.
+- **Next:** a black disc travelling along its string to a ring that waits on its fret.
+- **After that:** a small white disc, with a dotted line to it.
+- **Which string:** the sounding part of the string shakes and turns ultramarine, from the finger to the edge of the page. A bent string pushes its neighbours aside (`Strings.tsx`).
 
 Check it with `npx tsx scripts/hand-check.ts` (built-in exercises) or `npx tsx scripts/vet.ts <transcription.ndjson|json>…` (any song: reader sanity, playability, joint-angle stats and fingertip accuracy; `WHY=20` lists the worst misses, `TUNE='{…}'` tries other pose settings).
