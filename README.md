@@ -2,7 +2,7 @@
 
 Upload a photo or PDF of music and practise it on a 3D guitar. A hand shows where every finger goes, including bends, hammer-ons, pull-offs, slides, vibrato and barres. The tab scrolls with playback, and you can loop sections, slow down and step note by note.
 
-**Try it:** https://fretvision.vercel.app
+**Try it:** https://fretvision.itsdonebro.lol
 
 ## Run
 
@@ -41,7 +41,7 @@ Check a provider end to end from the terminal: `npx tsx scripts/ai-check.ts page
 
 ### Deploying to Vercel
 
-Project `fretvision` (https://fretvision.vercel.app), with Neon and Clerk from the Vercel Marketplace; `vercel env pull` writes their keys to `.env.local`, which `npm run dev` loads. The Vite app is served as static files; `api/index.ts` runs the Hono app (`server/app.ts`), and `vercel.json` rewrites `/api/*` and `/.well-known/*` (OAuth discovery for the connector) to it. No AI key is needed on the server. `.vercelignore` keeps `.env` and local data out of uploads. Deploy with `vercel deploy --prod`.
+Project `fretvision` (https://fretvision.itsdonebro.lol, also https://fretvision.vercel.app), with Neon and Clerk from the Vercel Marketplace; `vercel env pull` writes their keys to `.env.local`, which `npm run dev` loads. The Vite app is served as static files; `api/index.ts` runs the Hono app (`server/app.ts`), and `vercel.json` rewrites `/api/*` and `/.well-known/*` (OAuth discovery for the connector) to it. No AI key is needed on the server. `APP_URL` lists the public addresses, separated by commas and the main one first: the connector answers only on these, and links use the first. `.vercelignore` keeps `.env` and local data out of uploads. Deploy with `vercel deploy --prod`.
 
 ## How it works
 

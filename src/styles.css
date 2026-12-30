@@ -454,6 +454,19 @@ input {
   margin-left: auto;
   --r: 17px;
 }
+/* Between a phone and a desktop: shorter words, so the speed line keeps its length. */
+@media (min-width: 701px) and (max-width: 1080px) {
+  .lesson-controls {
+    gap: 18px;
+  }
+  .toggle span,
+  .lesson-bar {
+    display: none;
+  }
+  .pace {
+    min-width: 230px;
+  }
+}
 .pace-line {
   position: absolute;
   left: var(--r);

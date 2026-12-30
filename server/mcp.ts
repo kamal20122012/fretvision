@@ -171,10 +171,12 @@ function buildServer(appUrl: string) {
   return server;
 }
 
+/** APP_URL: the app's public address, or several separated by commas, the main one first. */
+const appUrls = () => (process.env.APP_URL ?? '').split(',').map((u) => u.trim().replace(/\/$/, '')).filter(Boolean);
+
 /** The public addresses of the MCP endpoint. Clerk checks that each OAuth token was issued for one of them. */
 function resourceUrls(): string[] {
-  const hosts = new Set<string>();
-  if (process.env.APP_URL) hosts.add(process.env.APP_URL.replace(/\/$/, ''));
+  const hosts = new Set<string>(appUrls());
   for (const v of [process.env.VERCEL_PROJECT_PRODUCTION_URL, process.env.VERCEL_BRANCH_URL, process.env.VERCEL_URL]) if (v) hosts.add(`https://${v}`);
   if (!process.env.VERCEL) for (const port of [5180, 8787]) hosts.add(`http://localhost:${port}`);
   return [...hosts].map((h) => `${h}/api/mcp`);
@@ -227,9 +229,10 @@ export function protectedResourceMetadata(c: Context) {
 
 export const authorizationServerMetadata = (c: Context) => authorizationServerMetadataHandler()(c);
 
-/** The public address of the app, for links: APP_URL if set, else the address this request came in on. */
+/** The public address of the app, for links: the first APP_URL if set, else the address this request came in on. */
 function appUrlFor(req: Request) {
-  if (process.env.APP_URL) return process.env.APP_URL.replace(/\/$/, '');
+  const [main] = appUrls();
+  if (main) return main;
   if (process.env.VERCEL_ENV === 'production' && process.env.VERCEL_PROJECT_PRODUCTION_URL) return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`;
   const u = new URL(req.url);
   const host = req.headers.get('x-forwarded-host') ?? u.host;
