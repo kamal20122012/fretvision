@@ -45,11 +45,6 @@ export function Onboarding({ userId, settings, onSettings, connector, onFinish }
         <span>
           <Logo />
         </span>
-        <ol className="onb-progress" aria-label="Setup steps">
-          <li className={step === 'choose' ? 'on' : 'past'}>Choose</li>
-          <li className={step === 'chat' || step === 'key' ? 'on' : step === 'done' ? 'past' : ''}>Connect</li>
-          <li className={step === 'done' ? 'on' : ''}>Start</li>
-        </ol>
         <button className="onb-skip" onClick={finish}>
           Skip for now
         </button>
@@ -58,26 +53,22 @@ export function Onboarding({ userId, settings, onSettings, connector, onFinish }
       <main className="onb-main">
         {step === 'choose' && (
           <>
-            <h1>How should FretVision read your sheet music?</h1>
+            <h1>Who reads the page?</h1>
             <p className="onb-lede">
-              An AI reads every note on the page so the hand can play it. Pick the way that suits you. You can add the other later, and the
-              built-in lessons and the community's songs work without either.
+              An AI reads every note so the hand can play it. Choose one now, add the other whenever you like. The exercises and community songs need neither.
             </p>
             <div className="onb-choices">
               <button className="onb-choice" onClick={() => setStep('chat')}>
-                <b>With my Claude or ChatGPT</b>
-                <span>No API key. Send a photo of the music in your chat, and it opens here as a lesson. Uses your chat plan.</span>
-                <em>About 2 minutes to set up</em>
+                <b>My Claude or ChatGPT</b>
+                <span>Send a photo of the music in your chat, and it opens here as a lesson.</span>
+                <em>Uses your chat plan</em>
               </button>
               <button className="onb-choice" onClick={() => setStep('key')}>
-                <b>With an API key</b>
-                <span>Drop sheets straight onto FretVision. Works with Claude, Amazon Bedrock, OpenAI or Gemini keys; you pay the provider per page.</span>
-                <em>Paste a key and you're done</em>
+                <b>An API key</b>
+                <span>Drop sheets straight onto FretVision. Claude, Amazon Bedrock, OpenAI or Gemini.</span>
+                <em>You pay the provider per page</em>
               </button>
             </div>
-            <button className="onb-later" onClick={finish}>
-              Not now, show me the lessons
-            </button>
           </>
         )}
 
