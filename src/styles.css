@@ -467,6 +467,14 @@ input {
     min-width: 230px;
   }
 }
+@media (min-width: 701px) and (max-width: 800px) {
+  .lesson-controls {
+    gap: 10px;
+  }
+  .pace {
+    min-width: 180px;
+  }
+}
 .pace-line {
   position: absolute;
   left: var(--r);
