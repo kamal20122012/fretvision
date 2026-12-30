@@ -370,7 +370,7 @@ input {
   display: flex;
   align-items: center;
   gap: 30px;
-  margin-top: 16px;
+  margin-top: 10px;
 }
 .word {
   padding: 10px 0;
@@ -391,107 +391,304 @@ input {
   color: var(--edge-2);
   cursor: default;
 }
-.speed {
+.play {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 4px;
 }
-.speed output {
-  min-width: 3.2em;
-  text-align: center;
-  font-weight: 620;
+.icon {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.step {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 52px;
+  border: 0;
+  background: none;
+}
+.step:hover {
+  color: var(--ink-blue);
+}
+.toggles {
+  display: flex;
+  gap: 10px;
+}
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+  height: 44px;
+  padding: 0 18px 0 12px;
+  border: 1.5px solid var(--rule);
+  border-radius: 22px;
+  background: none;
+  font-weight: 550;
+  white-space: nowrap;
+}
+.toggle:hover {
+  border-color: var(--print);
+}
+.toggle .icon {
+  width: 20px;
+  height: 20px;
+  margin-right: 3px;
+}
+.toggle[aria-pressed='true'] {
+  border-color: var(--ink-blue);
+  background: rgba(36, 56, 224, 0.08);
+  color: var(--ink-blue);
+}
+
+/* Speed: a number on a line. --at runs from 0 (slowest) to 1. */
+.pace {
+  position: relative;
+  width: 300px;
+  height: 52px;
+  margin-left: auto;
+  --r: 17px;
+}
+.pace-line {
+  position: absolute;
+  left: var(--r);
+  right: var(--r);
+  top: 17px;
+  height: 2px;
+  background: var(--print);
+}
+.pace-line i,
+.pace-line b,
+.pace-names span {
+  position: absolute;
+  left: calc(var(--at) * 100%);
+}
+.pace-line i {
+  top: -4px;
+  width: 2px;
+  height: 10px;
+  margin-left: -1px;
+  background: var(--print);
+}
+.pace-line i.full {
+  top: -8px;
+  height: 18px;
+}
+.pace-line b {
+  top: 1px;
+  display: grid;
+  place-items: center;
+  width: calc(var(--r) * 2);
+  height: calc(var(--r) * 2);
+  margin: calc(var(--r) * -1) 0 0 calc(var(--r) * -1);
+  border-radius: 50%;
+  background: var(--print);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 680;
   font-variant-numeric: tabular-nums;
 }
+.pace-names {
+  position: absolute;
+  left: var(--r);
+  right: var(--r);
+  top: 36px;
+  font-size: 13px;
+  color: var(--soft);
+}
+.pace-names span {
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.pace-names .on {
+  color: var(--print);
+  font-weight: 600;
+}
+.pace input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: grab;
+  touch-action: none;
+}
+.pace input:active {
+  cursor: grabbing;
+}
+.pace input::-webkit-slider-thumb {
+  width: 34px;
+  height: 34px;
+}
+.pace input::-moz-range-thumb {
+  width: 34px;
+  height: 34px;
+}
+.pace:hover b {
+  background: var(--ink-blue);
+}
+.pace:has(input:focus-visible) b {
+  outline: 2px solid var(--ink-blue);
+  outline-offset: 3px;
+}
 .lesson-bar {
-  margin-left: auto;
+  min-width: 6.4em;
+  text-align: right;
   color: var(--soft);
   font-variant-numeric: tabular-nums;
 }
 
-/* The whole song on six small lines */
-.songline {
+/* The song, part by part */
+.parts {
+  margin: 0 -28px;
+  padding: 0 28px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.parts::-webkit-scrollbar {
+  display: none;
+}
+.parts-row {
   position: relative;
+  display: flex;
+  min-width: 100%;
+  width: max-content;
+  padding: 4px 0 8px;
+  user-select: none;
+}
+.part {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  border-left: 2px solid var(--print);
+}
+.single .part {
+  border-left: 0;
+}
+.part-name {
+  align-self: stretch;
+  padding: 4px 20px 6px 10px;
+  border: 0;
+  background: none;
+  font-size: 16px;
+  font-weight: 550;
+  text-align: left;
+  white-space: nowrap;
+  color: var(--soft);
+}
+.part-name:hover {
+  color: var(--ink-blue);
+}
+.part.on .part-name {
+  color: var(--print);
+  font-weight: 650;
+}
+.part svg {
+  display: block;
+  width: 0;
+  min-width: 100%;
+  height: 40px;
   cursor: pointer;
   touch-action: none;
 }
-.songline-names {
-  position: relative;
-  height: 24px;
-  font-size: 14px;
-  color: var(--soft);
-}
-.songline-names span {
-  position: absolute;
-  padding-right: 10px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.songline-names .on {
-  color: var(--print);
-  font-weight: 600;
-}
-.songline-page {
-  position: relative;
-  height: 42px;
-}
-.songline svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-.songline path {
+.part path {
   fill: none;
   vector-effect: non-scaling-stroke;
 }
-.songline .lines {
+.part .lines,
+.part .bars {
   stroke: var(--rule);
   stroke-width: 1;
 }
-.songline .bars {
-  stroke: var(--rule);
-  stroke-width: 1;
-}
-.songline .marks {
-  stroke: var(--print);
+.part .marks {
+  stroke: #a3a7b2;
   stroke-width: 4;
   stroke-linecap: round;
 }
-.songline .here {
+.part.on .marks {
+  stroke: var(--print);
+}
+.parts .here {
   position: absolute;
-  top: 0;
-  bottom: 0;
+  left: 0;
+  bottom: 7px;
+  width: 0;
+  height: 42px;
+  pointer-events: none;
+}
+.parts .here::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 -1.5px;
   width: 3px;
-  margin-left: -1.5px;
   background: var(--ink-blue);
 }
-.songline .loop {
+.parts .here::after {
+  content: '';
   position: absolute;
-  top: 0;
-  bottom: 0;
-  background: rgba(36, 56, 224, 0.1);
+  left: -7px;
+  bottom: -7px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--ink-blue);
+}
+.parts .here span {
+  position: absolute;
+  z-index: 2;
+  left: 12px;
+  top: -14px;
+  padding: 3px 9px;
+  border-radius: 5px;
+  background: var(--ink-blue);
+  color: #fff;
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.parts .loop {
+  position: absolute;
+  bottom: 8px;
+  height: 40px;
+  background: rgba(36, 56, 224, 0.12);
+  pointer-events: none;
 }
 .loop-end {
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 20px;
+  width: 22px;
   cursor: ew-resize;
+  pointer-events: auto;
+  touch-action: none;
 }
 .loop-end::after {
   content: '';
   position: absolute;
   top: 0;
   bottom: 0;
-  left: 9px;
-  width: 2px;
+  width: 6px;
+  border-radius: 3px;
   background: var(--ink-blue);
 }
 .loop-end.a {
-  left: -10px;
+  left: 0;
 }
 .loop-end.b {
-  right: -10px;
+  right: 0;
+}
+.loop-end.a::after {
+  left: 0;
+}
+.loop-end.b::after {
+  right: 0;
 }
 
 /* More */
@@ -650,26 +847,56 @@ input {
   }
   .lesson-controls {
     flex-wrap: wrap;
-    gap: 2px 18px;
-    margin-top: 10px;
+    gap: 10px 14px;
+    margin-top: 12px;
     justify-content: space-between;
   }
-  .lesson-controls .go {
+  .play {
     order: 5;
     width: 100%;
   }
-  .lesson-controls .word {
+  .play .go {
+    flex: 1;
+  }
+  .toggles {
+    gap: 6px;
+  }
+  .toggle {
+    padding: 0 13px 0 8px;
     font-size: 15px;
   }
-  .speed {
-    gap: 8px;
+  .toggle span {
+    display: none;
   }
-  .songline-names {
-    height: 20px;
-    font-size: 12px;
+  .pace {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+    --r: 15px;
   }
-  .songline-page {
+  .pace-names span:nth-child(1),
+  .pace-names span:nth-child(4) {
+    display: none;
+  }
+  .pace-names span:nth-child(3) {
+    font-size: 0;
+  }
+  .pace-names span:nth-child(3)::before {
+    content: 'Full';
+    font-size: 13px;
+  }
+  .parts {
+    margin: 0 -16px;
+    padding: 0 16px;
+  }
+  .part svg {
+    height: 32px;
+  }
+  .parts .here {
     height: 34px;
+  }
+  .parts .loop {
+    height: 32px;
   }
   .vertical .say {
     left: calc(var(--mid) + var(--gap) * 4.9);

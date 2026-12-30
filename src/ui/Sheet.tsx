@@ -10,11 +10,15 @@ import { fingerPressX } from '../scene/choreo';
 import { bendPush, stringZ } from '../engine/guitar';
 import { findSlurs } from '../engine/expression';
 import { transport } from '../audio/transport';
+import { awake } from '../scene/awake';
+import { eventAt } from '../scene/pose';
 import { lineAt, seam, toDesk, type DeskLayout } from '../scene/seam';
 import { bendText, moveName } from './music';
 
 const POOL = 26;
 const still = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)');
+
+const wordWidths = new Map<string, number>();
 
 const LONGEST = 1.1; // seconds a number may take to cross
 
@@ -86,8 +90,15 @@ export function Sheet({ song, layout: l, zoom = 1, onTap, quiet }: { song: Song;
     let gone = -2;
     const big = l.joined ? 1 : Math.max(1, 14 / (l.gap * 0.5)); // the free views have no lines to fit between
     const r = l.gap * 0.5 * big;
+    let fresh = 3; // frames to draw after a render, whatever the clock says
+    // Everything that has to be read from the page is read once, here: reading inside the loop would lay the page out again
+    // on every frame.
+    const printed = [...(strip.current?.querySelectorAll<SVGGElement>('[data-e]') ?? [])].map((g) => ({ g, e: Number(g.dataset.e) }));
+    const names = [...(strip.current?.querySelectorAll<SVGTextElement>('.sheet-section') ?? [])].map((t) => ({ t, u: Number(t.dataset.u), w: t.getComputedTextLength() }));
     const tick = () => {
       raf = requestAnimationFrame(tick);
+      if (fresh > 0) fresh--;
+      else if (!awake()) return;
       const beat = transport.getVisualBeat();
       const at = edge(beat);
       const shift = l.seam - at * ppb;
@@ -95,23 +106,20 @@ export function Sheet({ song, layout: l, zoom = 1, onTap, quiet }: { song: Song;
       setBar(Math.max(0, Math.floor(at / song.beatsPerMeasure + 1e-6) - back));
 
       // The name of the part being played holds at the edge of the page until the next one pushes it off.
-      const names = strip.current?.querySelectorAll<SVGTextElement>('.sheet-section') ?? [];
-      names.forEach((t, i) => {
-        const u = Number(t.dataset.u);
-        const room = names[i + 1] ? Number(names[i + 1].dataset.u) - u - t.getComputedTextLength() - 24 : Infinity;
+      names.forEach(({ t, u, w }, i) => {
+        const room = names[i + 1] ? names[i + 1].u - u - w - 24 : Infinity;
         const hold = Math.max(0, l.seam + 12 - shift - u);
         t.setAttribute('transform', `translate(${hold} 0)`);
         t.style.opacity = hold > room ? '0' : '1';
       });
 
       const evs = song.events;
-      const found = evs.findIndex((e) => e.start > beat + 1e-4);
-      const next = found < 0 ? evs.length : found;
+      const next = eventAt(song, beat + 1e-4) + 1;
       // The printed number is the disc once its turn comes, so the page itself lets go of it.
       const letGo = l.joined ? next : -1;
       if (gone !== letGo) {
         gone = letGo;
-        strip.current?.querySelectorAll<SVGGElement>('[data-e]').forEach((g) => (g.style.visibility = Number(g.dataset.e) <= gone ? 'hidden' : ''));
+        for (const { g, e } of printed) g.style.visibility = e <= gone ? 'hidden' : '';
       }
 
       let used = 0;
@@ -216,7 +224,8 @@ export function Sheet({ song, layout: l, zoom = 1, onTap, quiet }: { song: Song;
         const text = tag.lastElementChild as SVGTextElement;
         const word = moveName(n, slur)!;
         if (text.textContent !== word) text.textContent = word;
-        const w = text.getComputedTextLength() + 20;
+        let w = wordWidths.get(word);
+        if (!w) wordWidths.set(word, (w = text.getComputedTextLength() + 20));
         const box = tag.firstElementChild!;
         box.setAttribute('x', String(-w / 2));
         box.setAttribute('width', String(w));

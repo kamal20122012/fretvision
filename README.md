@@ -71,11 +71,11 @@ MCP sign-in is OAuth through Clerk: unauthenticated calls get a 401 pointing to 
 
 ## Lesson screen
 
-`src/ui/Player.tsx`. `Sheet.tsx` draws the page and everything on the neck: the next number is one black disc from the page to its fret, leaving as the note before it sounds; the note after it is marked smaller; a bend, slur or slide is drawn as the movement and named before it comes. `Say.tsx` says the same in a sentence. Pull the page to move the song by hand. "Wait for me" holds at every note until Space or a tap. The views are in the header and everything else is under More (`More.tsx`).
+`src/ui/Player.tsx`. `Sheet.tsx` draws the page and everything on the neck: the next number is one black disc from the page to its fret, leaving as the note before it sounds; the note after it is marked smaller; a bend, slur or slide is drawn as the movement and named before it comes. `Say.tsx` says the same in a sentence. Pull the page to move the song by hand. "Wait for me" holds at every note until Space or a tap. `SongLine.tsx` is the song as its parts, `Speed.tsx` the number on a line. The views are in the header and everything else is under More (`More.tsx`).
 
 ## Shortcuts
 
-Space play/pause (next note while waiting) · ←/→ previous/next note · Shift+←/→ back/forward a bar · Home start · W wait for me · L loop · M metronome · −/+ speed · 1–5 view · H see-through hand. Drag the song line to move, Shift-drag to loop any bars.
+Space play/pause (next note while waiting) · ←/→ previous/next note · Shift+←/→ back/forward a bar · Home start · W wait for me · L repeat this part · M metronome · −/+ speed · 1–5 view · H see-through hand. Tap a part's name to go there (a repeat comes along), drag along its notes to move, Shift-drag to repeat any bars.
 
 ## Hand realism
 
@@ -89,6 +89,10 @@ The fretting hand is tuned to measured guitar and hand data, not to taste:
 - **Palm volume:** 16 points on the inside of the palm must stay clear of the neck (`palmInNeck`).
 - **Fingers don't pass through each other:** fingers sharing a fret are staggered along the fret space (highest finger near the wire, each lower one further back); the wrist can turn up to ±25° and the palm search penalises pressing fingers that overlap; a free finger that still clashes is nudged aside, and a pressing one arches over its neighbour.
 - **Fingering:** fingers never cross, a held finger lets go when holding would mean a 5-fret stretch (or two frets more than one per finger between the two fingers), or when another finger presses higher on its string, slurs are fingered within one position, and fingers lift before the hand glides to a new position.
+
+## Staying smooth
+
+The desk draws only while something moves (`src/scene/awake.ts`): paused, it draws nothing. Whatever changes the picture outside the music must call `wake()`. Text that follows the playhead uses `useNow` (`src/store.ts`), which renders only when its answer changes, and nothing inside a frame loop may read layout. `Pace` in `Stage.tsx` lowers the resolution on a computer that can't hold 25 frames a second.
 
 ## Reading the board
 

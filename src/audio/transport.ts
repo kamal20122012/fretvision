@@ -126,6 +126,11 @@ class Transport {
     this.set({ playing: false });
   }
 
+  /** Does the beat change by itself right now? */
+  get moving() {
+    return this.state.playing || !!this.preview || !!this.glide;
+  }
+
   get bps() {
     return ((this.song?.tempo ?? 90) * this.state.speed) / 60;
   }

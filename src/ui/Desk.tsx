@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import type { Song } from '../types';
 import { Stage, type StageOptions } from '../scene/Stage';
 import { seam, type DeskLayout } from '../scene/seam';
+import { setShown, wake } from '../scene/awake';
 import { Sheet } from './Sheet';
 
 export const DESK_OPTIONS: StageOptions = { camera: 'page', ghostHand: false, showHand: true, fingerNumbers: true, showPick: true, fretNumbers: true };
@@ -16,7 +17,7 @@ function measure(w: number, h: number, joined: boolean, reveal: number, quiet?: 
   }
   if (w < 700 && h > w * 1.05) {
     const s = h * 0.63;
-    return { w, h, vertical: true, joined, seam: Math.round(s * reveal), mid: w * 0.33, gap: Math.min(w / 15, s / 20) };
+    return { w, h, vertical: true, joined, seam: Math.round(s * reveal), mid: w * 0.33, gap: Math.min(w / 15, s / 22) };
   }
   const gap = Math.min((w * 0.6) / 30, h / (quiet ? 23 : 16.5));
   // Room for the knuckles above; words go below the lines, and a headline needs more of it than a lesson does.
@@ -48,7 +49,13 @@ export function Desk({ song, options = DESK_OPTIONS, zoom, intro, onTap, quiet, 
     read();
     const ro = new ResizeObserver(read);
     ro.observe(el);
-    return () => ro.disconnect();
+    const io = new IntersectionObserver(([e]) => setShown(e.isIntersecting));
+    io.observe(el);
+    return () => {
+      ro.disconnect();
+      io.disconnect();
+      setShown(true);
+    };
   }, []);
 
   useEffect(() => {
@@ -65,6 +72,7 @@ export function Desk({ song, options = DESK_OPTIONS, zoom, intro, onTap, quiet, 
   }, [intro]);
 
   const layout = useMemo(() => measure(size.w, size.h, joined, reveal, quiet), [size, joined, reveal, quiet]);
+  useEffect(() => wake(), [layout, song, zoom]);
   const top = joined ? 0 : ABOVE;
   if (size.w) {
     seam.layout = layout;

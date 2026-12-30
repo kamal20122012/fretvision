@@ -3,7 +3,8 @@ import type { Note, NoteEvent, Song } from '../types';
 import { FINGER_NAMES, STRING_NAMES } from '../engine/guitar';
 import { eventAt } from '../scene/pose';
 import { transport } from '../audio/transport';
-import { useBeat, useTransport } from '../store';
+import { useCallback } from 'react';
+import { useNow, useTransport } from '../store';
 import { findSlurs, type Slur } from '../engine/expression';
 import { moveName, shiftText } from './music';
 
@@ -47,38 +48,47 @@ function sentence(e: NoteEvent) {
   return down.map((x) => `${name(x)} ${x.fret} on ${STRING_NAMES[x.string]}`).join(', ');
 }
 
+const countingIn = () => transport.countInNumber();
 const AHEAD = 2.6; // seconds of warning before a move
 
-/** While the music runs: the next bend, slur, slide or shift, called out before it comes and until it is done. */
-function Coming({ song, beat, i }: { song: Song; beat: number; i: number }) {
+/** Which event to call out while the music runs (the next bend, slur, slide or shift, until it is done), and how far off. */
+function coming(song: Song, beat: number): string {
   const slurs = slursOf(song);
-  const bps = transport.bps;
+  const i = eventAt(song, beat + 1e-4);
   for (let k = Math.max(0, i); k < song.events.length; k++) {
     const e = song.events[k];
-    const away = (e.start - beat) / bps;
-    if (away > AHEAD) break;
+    const away = (e.start - beat) / transport.bps;
+    if (away > AHEAD) return '';
     if (-away > 0.2 && !e.notes.some((n) => n.bend > 0 && beat < n.start + n.duration * 0.7)) continue;
-    const n = e.notes.find((x) => moveName(x, slurs.get(x.id)));
-    const shift = song.shifts.find((s) => s.event === e.index);
-    if (!n && !shift) continue;
-    const when = k <= i ? 'Now' : k - i === 1 ? 'Next' : `In ${k - i} notes`;
-    return (
-      <p className="say">
-        <b>
-          <em className={k <= i ? 'on' : ''}>{when}</em> {n ? moveName(n, slurs.get(n.id)) : shiftText(shift!).head}
-        </b>
-        <span>{n ? slurs.get(n.id)?.kind === 'pull' ? howTo(n, slurs.get(n.id)) : `${sentence({ ...e, notes: [n] })}. ${howTo(n, slurs.get(n.id))}` : `${shiftText(shift!).how}.`}</span>
-      </p>
-    );
+    if (e.notes.some((x) => moveName(x, slurs.get(x.id))) || song.shifts.some((s) => s.event === e.index)) return `${k} ${Math.max(0, k - i)}`;
   }
-  return null;
+  return '';
+}
+
+function Coming({ song }: { song: Song }) {
+  const now = useNow(useCallback((beat: number) => coming(song, beat), [song]));
+  if (!now) return null;
+  const [k, off] = now.split(' ').map(Number);
+  const e = song.events[k];
+  const slurs = slursOf(song);
+  const n = e.notes.find((x) => moveName(x, slurs.get(x.id)));
+  const shift = song.shifts.find((s) => s.event === e.index);
+  const slur = n && slurs.get(n.id);
+  return (
+    <p className="say">
+      <b>
+        <em className={off ? '' : 'on'}>{off === 0 ? 'Now' : off === 1 ? 'Next' : `In ${off} notes`}</em> {n ? moveName(n, slur) : shiftText(shift!).head}
+      </b>
+      <span>{n ? (slur?.kind === 'pull' ? howTo(n, slur) : `${sentence({ ...e, notes: [n] })}. ${howTo(n, slur)}`) : `${shiftText(shift!).how}.`}</span>
+    </p>
+  );
 }
 
 export function Say({ song }: { song: Song }) {
-  const beat = useBeat(60);
+  const i = useNow(useCallback((beat: number) => eventAt(song, beat + 1e-4), [song]));
+  const counting = useNow(countingIn);
   const { playing, wait } = useTransport();
-  const i = eventAt(song, beat + 1e-4);
-  if (playing) return transport.countInNumber() > 0 ? null : <Coming song={song} beat={beat} i={i} />;
+  if (playing) return counting > 0 ? null : <Coming song={song} />;
   // While the page waits, talk about what to do now; at the very start, about the first note.
   const e = song.events[Math.max(0, i)];
   if (!e) return null;
@@ -99,7 +109,6 @@ export function Say({ song }: { song: Song }) {
 
 /** The count-in, written on the empty bar before the first one. */
 export function CountIn() {
-  useBeat(50);
-  const n = transport.countInNumber();
+  const n = useNow(countingIn);
   return n > 0 ? <div className="countin">{n}</div> : null;
 }

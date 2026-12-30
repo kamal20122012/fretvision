@@ -1,11 +1,12 @@
 // The guitar and the hand, and the two ways of looking at them. Joined: the camera is solved so the strings meet the
 // lines of the page (seam.ts). Free: the usual lesson-video angles, which can be turned by hand.
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Environment, Lightformer, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { FrameClock, frame } from './frame';
+import { awake, wake } from './awake';
 import { seam, solveView, type View } from './seam';
 import { Guitar } from './Guitar';
 import { Strings } from './Strings';
@@ -68,7 +69,8 @@ function CameraRig({ preset }: { preset: CameraPreset }) {
     lastX.current = frame.handX;
   }, [preset, camera]);
 
-  useFrame((state, dt) => {
+  useFrame((state, delta) => {
+    const dt = Math.min(delta, 0.05);
     seam.size = state.size;
     const w = want.current;
     const c = controls.current;
@@ -119,8 +121,45 @@ function CameraRig({ preset }: { preset: CameraPreset }) {
     camera.updateMatrixWorld();
   }, -5);
 
-  return joined ? null : <OrbitControls ref={controls} enableDamping={false} minDistance={8} maxDistance={110} />;
+  return joined ? null : <OrbitControls ref={controls} enableDamping={false} onChange={() => wake(300)} onStart={() => wake()} minDistance={8} maxDistance={110} />;
 }
+
+/** Draws only while something moves (awake.ts), and with fewer pixels on a computer that can't keep up. */
+function Pace() {
+  const invalidate = useThree((s) => s.invalidate);
+  const setDpr = useThree((s) => s.setDpr);
+  const size = useThree((s) => s.size);
+  const scale = useRef(1);
+  const best = useCallback(() => Math.min(window.devicePixelRatio, 2, Math.sqrt(MOST_PIXELS / Math.max(1, size.width * size.height))), [size]);
+  useEffect(() => {
+    setDpr(Math.max(1, best() * scale.current));
+    wake();
+  }, [best, setDpr]);
+  useEffect(() => {
+    let raf = 0;
+    let last = 0;
+    let gaps: number[] = [];
+    const tick = (t: number) => {
+      raf = requestAnimationFrame(tick);
+      if (!awake()) return void ((last = 0), (gaps = []));
+      invalidate();
+      if (last) gaps.push(t - last);
+      last = t;
+      if (gaps.length < 60) return;
+      // Slower than 25 frames a second for two seconds. (A steady 30 is a browser saving battery: fewer pixels won't help.)
+      const typical = gaps.sort((a, b) => a - b)[30];
+      gaps = [];
+      if (typical > 40 && best() * scale.current > 1) {
+        scale.current *= 0.8;
+        setDpr(Math.max(1, best() * scale.current));
+      }
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [invalidate, setDpr, best]);
+  return null;
+}
+const MOST_PIXELS = 3.6e6;
 
 /** One lamp, low and to the left, so every finger throws its shadow along the board. */
 function Lamp() {
@@ -168,8 +207,10 @@ function StlExportHook() {
 
 export function Stage({ options }: { options: StageOptions }) {
   const joined = options.camera === 'page';
+  useEffect(() => wake(), [options]);
   return (
-    <Canvas shadows dpr={[1, 2]} gl={{ antialias: true, alpha: true, toneMapping: THREE.NeutralToneMapping }} camera={{ position: [20, 80, 45], fov: 11, near: 1, far: 700 }} resize={{ debounce: 0, scroll: false }}>
+    <Canvas shadows frameloop="demand" gl={{ antialias: true, alpha: true, toneMapping: THREE.NeutralToneMapping }} camera={{ position: [20, 80, 45], fov: 11, near: 1, far: 700 }} resize={{ debounce: 0, scroll: false }}>
+      <Pace />
       <FrameClock />
       {import.meta.env.DEV && <StlExportHook />}
       <CameraRig preset={options.camera} />

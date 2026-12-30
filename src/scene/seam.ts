@@ -52,7 +52,7 @@ export function solveView(centre: number, out: View): View {
     const spread = stringZ(6, x) - stringZ(1, x);
     k = l.gap / ((spread / 5) * SIN);
     const visible = l.seam / k;
-    x = Math.min(BOARD_END - 0.2, Math.max(visible - 1.5, centre + visible * (l.vertical ? 0.56 : 0.5)));
+    x = Math.min(BOARD_END - 0.2, Math.max(visible - 1.5, centre + visible * (l.vertical ? 0.47 : 0.5)));
   }
   seam.x = x;
   seam.k = k;

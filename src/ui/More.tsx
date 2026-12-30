@@ -12,7 +12,7 @@ const KEYS: [string, string][] = [
   ['Shift ← →', 'One bar back or on'],
   ['Home', 'Back to the start'],
   ['W', 'Wait for me'],
-  ['L', 'Loop this part'],
+  ['L', 'Repeat this part'],
   ['− +', 'Slower or faster'],
   ['M', 'Metronome'],
   ['1 to 5', 'Where you look from'],
@@ -72,7 +72,7 @@ export function More({ song, options, onOptions, zoom, onZoom, onUpdate, onClose
       <h2>Keep time</h2>
       <Switch on={st.countIn} onChange={(v) => transport.setOption('countIn', v)}>Count me in</Switch>
       <Switch on={st.metronome} onChange={(v) => transport.setOption('metronome', v)}>Metronome</Switch>
-      <Switch on={st.autoSlowdown} onChange={(v) => transport.setOption('autoSlowdown', v)}>A little faster each loop</Switch>
+      <Switch on={st.autoSlowdown} onChange={(v) => transport.setOption('autoSlowdown', v)}>A little faster each repeat</Switch>
       <label className="slide">
         Volume
         <input type="range" min={0} max={1.2} step={0.05} value={st.volume} onChange={(e) => transport.setVolume(Number(e.target.value))} />

@@ -1,34 +1,48 @@
 // The lesson: the desk, one sentence, and a few words to press.
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { RawSong, Song } from '../types';
 import { transport } from '../audio/transport';
 import { CAMERA_PRESETS, type CameraPreset, type StageOptions } from '../scene/Stage';
-import { useBeat, useTransport } from '../store';
+import { useNow, useTransport } from '../store';
 import { Desk, DESK_OPTIONS } from './Desk';
 import { CountIn, Say } from './Say';
-import { SongLine } from './SongLine';
+import { partAt, partsOf, SongLine } from './SongLine';
+import { Speed } from './Speed';
 import { More } from './More';
 
 const OPTS_KEY = 'fretvision.view.v2';
 const CAMERAS = Object.keys(CAMERA_PRESETS) as CameraPreset[];
 
+/** Repeat the part being played. A song in one piece repeats the bar instead. */
 function toggleLoop(song: Song) {
   if (transport.state.loop) return transport.setLoop(null);
   const b = Math.max(0, transport.getBeat());
-  const s = song.sections.find((x) => b >= x.start && b < x.end);
-  // A whole song in one section isn't worth looping: take the bar instead.
+  const parts = partsOf(song);
+  const p = parts[partAt(parts, b)];
   const bar = Math.min(song.measures - 1, Math.floor(b / song.beatsPerMeasure + 1e-6)) * song.beatsPerMeasure;
-  transport.setLoop(s && s.end - s.start < song.length - 1e-3 ? { a: s.start, b: s.end } : { a: bar, b: bar + song.beatsPerMeasure });
+  transport.setLoop(parts.length > 1 ? { a: p.start, b: p.end } : { a: bar, b: bar + song.beatsPerMeasure });
 }
 
 function Bar({ song }: { song: Song }) {
-  const beat = useBeat(100);
+  const n = useNow(useCallback((beat: number) => Math.min(song.measures, Math.floor(Math.max(0, beat) / song.beatsPerMeasure + 1e-6) + 1), [song]));
   return (
     <span className="lesson-bar">
-      Bar {Math.min(song.measures, Math.floor(Math.max(0, beat) / song.beatsPerMeasure + 1e-6) + 1)} of {song.measures}
+      Bar {n} of {song.measures}
     </span>
   );
 }
+
+const ICONS = {
+  back: 'M14.5 5.5 8 12l6.5 6.5',
+  on: 'M9.5 5.5 16 12l-6.5 6.5',
+  repeat: 'M4 12V9.5A3.5 3.5 0 0 1 7.5 6H19m-3-3 3 3-3 3M20 12v2.5a3.5 3.5 0 0 1-3.5 3.5H5m3 3-3-3 3-3',
+  wait: 'M8 5v14M16 5v14',
+};
+const Icon = ({ of }: { of: keyof typeof ICONS }) => (
+  <svg className="icon" viewBox="0 0 24 24" aria-hidden>
+    <path d={ICONS[of]} />
+  </svg>
+);
 
 export function Player({ song, onBack, onUpdate }: { song: Song; onBack: () => void; onUpdate: (raw: RawSong) => void }) {
   const [options, setOptions] = useState<StageOptions>(() => {
@@ -41,6 +55,7 @@ export function Player({ song, onBack, onUpdate }: { song: Song; onBack: () => v
   const [zoom, setZoom] = useState(1);
   const [more, setMore] = useState(false);
   const st = useTransport();
+  const whole = useMemo(() => partsOf(song).length === 1, [song]);
   useEffect(() => localStorage.setItem(OPTS_KEY, JSON.stringify(options)), [options]);
 
   useEffect(() => {
@@ -110,24 +125,28 @@ export function Player({ song, onBack, onUpdate }: { song: Song; onBack: () => v
       <footer className="lesson-foot">
         <SongLine song={song} />
         <div className="lesson-controls">
-          <button className="go" onClick={() => transport.toggle()}>
-            {st.wait ? 'Next note' : st.playing ? 'Pause' : 'Play'}
-          </button>
-          <button className="word" aria-pressed={st.wait} title="The page holds at every note until you press Space or tap it" onClick={() => transport.setOption('wait', !st.wait)}>
-            Wait for me
-          </button>
-          <button className="word" aria-pressed={!!st.loop} onClick={() => toggleLoop(song)}>
-            Loop
-          </button>
-          <div className="speed" role="group" aria-label="Speed">
-            <button className="word" onClick={() => transport.setSpeed(st.speed - 0.1)} disabled={st.speed <= 0.25}>
-              Slower
+          <div className="play">
+            <button className="step" aria-label="Previous note" title="Previous note (←)" onClick={() => transport.step(-1)}>
+              <Icon of="back" />
             </button>
-            <output>{Math.round(st.speed * 100)}%</output>
-            <button className="word" onClick={() => transport.setSpeed(st.speed + 0.1)} disabled={st.speed >= 1.5}>
-              Faster
+            <button className="go" title="Space" onClick={() => transport.toggle()}>
+              {st.wait ? 'Next note' : st.playing ? 'Pause' : 'Play'}
+            </button>
+            <button className="step" aria-label="Next note" title="Next note, in slow motion (→)" onClick={() => transport.step(1)}>
+              <Icon of="on" />
             </button>
           </div>
+          <div className="toggles">
+            <button className="toggle" aria-pressed={!!st.loop} title="L" onClick={() => toggleLoop(song)}>
+              <Icon of="repeat" />
+              Repeat <span>this {whole ? 'bar' : 'part'}</span>
+            </button>
+            <button className="toggle" aria-pressed={st.wait} title="It stops at every note until you press Space or tap the page (W)" onClick={() => transport.setOption('wait', !st.wait)}>
+              <Icon of="wait" />
+              Wait <span>for me</span>
+            </button>
+          </div>
+          <Speed />
           <Bar song={song} />
         </div>
       </footer>

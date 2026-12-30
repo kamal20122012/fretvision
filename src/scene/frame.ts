@@ -15,7 +15,8 @@ export const frame = {
 };
 
 export function FrameClock() {
-  useFrame((state, dt) => {
+  useFrame((state, delta) => {
+    const dt = Math.min(delta, 0.05); // after a rest, carry on rather than jump
     const song = transport.song;
     frame.seconds = state.clock.elapsedTime;
     frame.playing = transport.state.playing;

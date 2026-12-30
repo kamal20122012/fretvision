@@ -2,6 +2,7 @@
 // so a fingertip at pressX(fret) lands exactly behind that fret wire.
 import { useMemo } from 'react';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Label } from './Label';
 import {
   BOARD_HALF_END,
@@ -114,6 +115,8 @@ function headOutline(): [number, number][] {
   return [...top, ...[...top].reverse().map(([x, z]) => [x, -z] as [number, number])];
 }
 
+const INLAYS = [3, 5, 7, 9, 15, 17, 19];
+
 export function Guitar({ showFretNumbers = true, body }: { showFretNumbers?: boolean; body: boolean }) {
   const geos = useMemo(() => {
     const board = extrudeXZ(
@@ -139,11 +142,15 @@ export function Guitar({ showFretNumbers = true, body }: { showFretNumbers?: boo
     const top = extrudeXZ(outline, 0.25, 0, 4);
     const sides = extrudeXZ(outline, 10, 0.15, 4);
     const head = extrudeXZ(headOutline(), 1.3, 0.12);
-    return { board, neck, top, sides, head };
+    // Many small pieces, each kind drawn in one go.
+    const frets = mergeGeometries(
+      Array.from({ length: NUM_FRETS }, (_, i) => new THREE.CylinderGeometry(0.11, 0.11, boardHalfWidth(fretX(i + 1)) * 2, 10).rotateX(Math.PI / 2).translate(fretX(i + 1), 0.02, 0)),
+    );
+    const spots: [number, number][] = [...INLAYS.map((n): [number, number] => [n, 0]), [12, -1.15], [12, 1.15]];
+    const inlays = mergeGeometries(spots.map(([n, z]) => new THREE.CircleGeometry(0.36, 32).rotateX(-Math.PI / 2).translate(fretCenterX(n), 0.003, z)));
+    const sideDots = mergeGeometries([...INLAYS, 12].map((n) => new THREE.SphereGeometry(0.11, 12, 12).translate(fretCenterX(n), -BOARD_T / 2, boardHalfWidth(fretCenterX(n)) + 0.01)));
+    return { board, neck, top, sides, head, frets, inlays, sideDots };
   }, []);
-
-  const frets = useMemo(() => Array.from({ length: NUM_FRETS }, (_, i) => i + 1), []);
-  const inlays = [3, 5, 7, 9, 15, 17, 19];
 
   return (
     <group>
@@ -156,33 +163,10 @@ export function Guitar({ showFretNumbers = true, body }: { showFretNumbers?: boo
         <boxGeometry args={[0.6, 0.62, BOARD_HALF_NUT * 2]} />
       </mesh>
 
-      {/* Frets */}
-      {frets.map((n) => {
-        const half = boardHalfWidth(fretX(n));
-        return (
-          <mesh key={n} userData={{ stl: 'frets' }} position={[fretX(n), 0.02, 0]} rotation={[Math.PI / 2, 0, 0]} material={wood.fret} castShadow receiveShadow>
-            <cylinderGeometry args={[0.11, 0.11, half * 2, 10]} />
-          </mesh>
-        );
-      })}
-
-      {/* Inlays */}
-      {inlays.map((n) => (
-        <mesh key={n} position={[fretCenterX(n), 0.003, 0]} rotation={[-Math.PI / 2, 0, 0]} material={wood.dot}>
-          <circleGeometry args={[0.36, 32]} />
-        </mesh>
-      ))}
-      {[-1, 1].map((s) => (
-        <mesh key={s} position={[fretCenterX(12), 0.003, s * 1.15]} rotation={[-Math.PI / 2, 0, 0]} material={wood.dot}>
-          <circleGeometry args={[0.36, 32]} />
-        </mesh>
-      ))}
-      {/* Side dots on the low-E edge (what the player glances at) */}
-      {[...inlays, 12].map((n) => (
-        <mesh key={`side${n}`} userData={{ stl: 'side-dots' }} position={[fretCenterX(n), -BOARD_T / 2, boardHalfWidth(fretCenterX(n)) + 0.01]} material={wood.dot}>
-          <sphereGeometry args={[0.11, 12, 12]} />
-        </mesh>
-      ))}
+      {/* Frets, inlays, and the side dots on the low-E edge (what the player glances at) */}
+      <mesh userData={{ stl: 'frets' }} geometry={geos.frets} material={wood.fret} receiveShadow />
+      <mesh geometry={geos.inlays} material={wood.dot} />
+      <mesh userData={{ stl: 'side-dots' }} geometry={geos.sideDots} material={wood.dot} />
 
       {/* Headstock, tilted back */}
       <group rotation={[0, 0, 0.22]} position={[-0.6, 0.0, 0]}>

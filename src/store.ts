@@ -85,23 +85,19 @@ export function useTransport() {
   return useSyncExternalStore(transport.subscribe, transport.getState);
 }
 
-/** The playhead position in beats, refreshed every animation frame (or every `everyMs`). */
-export function useBeat(everyMs = 0) {
-  const [beat, setBeat] = useState(transport.getBeat());
+/** Something worked out from the playhead. Looked at every frame, but it only renders when the answer changes. */
+export function useNow<T extends string | number | boolean>(read: (beat: number) => T): T {
+  const [value, setValue] = useState(() => read(transport.getBeat()));
   useEffect(() => {
     let raf = 0;
-    let last = 0;
-    const loop = (t: number) => {
-      if (t - last >= everyMs) {
-        last = t;
-        setBeat(transport.getBeat());
-      }
+    const loop = () => {
+      setValue(read(transport.getBeat()));
       raf = requestAnimationFrame(loop);
     };
-    raf = requestAnimationFrame(loop);
+    loop();
     return () => cancelAnimationFrame(raf);
-  }, [everyMs]);
-  return beat;
+  }, [read]);
+  return value;
 }
 
 export function formatTime(seconds: number) {
