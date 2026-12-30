@@ -4,6 +4,17 @@ Upload a photo or PDF of music and practise it on a 3D guitar. A hand shows wher
 
 **Try it:** https://fretvision.itsdonebro.lol
 
+## Use it in Claude or ChatGPT
+
+1. Add a custom connector (Claude: Settings → Connectors; ChatGPT: turn on Developer mode first) with this address:
+
+   ```
+   https://fretvision.itsdonebro.lol/api/mcp
+   ```
+
+2. Sign in to FretVision when the chat asks.
+3. Share a photo of your sheet music and ask to learn it on guitar. The chat reads the notes and replies with a link to the lesson, which stays private to your account.
+
 ## Run
 
 You need Node.js 22 or later.
