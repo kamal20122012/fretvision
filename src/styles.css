@@ -973,6 +973,17 @@ input {
   letter-spacing: -0.035em;
   text-wrap: balance;
 }
+/* A long title takes no more room than two lines of a short one, so the buttons stay clear of the list below. */
+.hero-copy h1.long {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  padding-bottom: 0.12em;
+  font-size: clamp(24px, 2.4vw, 40px);
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+}
 .hero-copy p {
   margin: 14px 0 22px;
   max-width: 30em;

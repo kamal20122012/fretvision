@@ -178,7 +178,7 @@ export function Home({ onOpen }: Props) {
             <Desk song={onDesk} options={HOME_OPTIONS} onTap={resume} quiet />
           </Suspense>
           <div className="hero-copy">
-            <h1>{last ? last.title : 'Every number is a place.'}</h1>
+            <h1 className={last && last.title.length > 30 ? 'long' : ''}>{last ? last.title : 'Every number is a place.'}</h1>
             <p>{last ? last.artist || 'The last song you opened.' : 'This is an exercise. Add a page of your own and the hand will play that instead.'}</p>
             <div className="actions">
               {last ? (
