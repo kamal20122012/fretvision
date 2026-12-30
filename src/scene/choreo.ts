@@ -82,6 +82,26 @@ export function buildChoreo(song: Song): Choreo {
     }
   }
 
+  // A pull-off needs its lower finger waiting on the string before the upper one flicks off: plant it with the note it
+  // pulls from, or as soon as it has finished what it was playing.
+  for (let f = 1; f <= 4; f++)
+    raw[f].forEach((p, i) => {
+      const n = p.notes[0];
+      if (n.technique !== 'pull_off' || p.flat) return;
+      let from: Note | undefined;
+      for (let k = n.event - 1; k >= 0 && !from; k--) from = evs[k].notes.find((m) => m.string === n.string);
+      if (!from || from.fret <= n.fret || from.finger <= f) return;
+      // Only from the same hand position, within a natural reach, and with no other finger in the way.
+      if (from.fret - n.fret - (from.finger - f) > 0) return;
+      for (let k = from.event; k < n.event; k++) {
+        if (evs[k].handFret !== evs[n.event].handFret) return;
+        if (evs[k].notes.some((m) => m.fret > 0 && (m.barre || m.finger === f || (m.finger < f ? m.fret > n.fret : m.fret < n.fret) || Math.abs(m.fret - n.fret) > Math.abs(m.finger - f)))) return;
+      }
+      const before = raw[f][i - 1];
+      const free = before ? Math.max(...before.notes.map((m) => m.start + m.duration)) : 0;
+      p.start = Math.min(p.start, Math.max(from.start, free));
+    });
+
   // When may each placement lift?
   for (let f = 1; f <= 4; f++) {
     const list = raw[f];

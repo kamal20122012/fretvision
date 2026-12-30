@@ -59,7 +59,7 @@ export function Sheet({ song, layout: l, zoom = 1, onTap, quiet }: { song: Song;
   const ppb = spacing(song, l.gap, zoom);
   const strip = useRef<SVGGElement>(null);
   const chips = useRef<(SVGGElement | null)[]>([]);
-  const rings = useRef<(SVGCircleElement | null)[]>([]);
+  const rings = useRef<(SVGGElement | null)[]>([]);
   const wakes = useRef<(SVGLineElement | null)[]>([]);
   const route = useRef<SVGPathElement>(null);
   const guides = useRef<(SVGGElement | null)[]>([]);
@@ -204,6 +204,12 @@ export function Sheet({ song, layout: l, zoom = 1, onTap, quiet }: { song: Song;
           const [mx, my] = [(sx + ex) / 2 + dx * bow, (sy + ey) / 2 + dy * bow];
           const lean = 0.3; // the name leans towards the note it belongs to
           d = `M${sx} ${sy} Q${mx} ${my} ${ex} ${ey}`;
+          if (slur.kind === 'pull') {
+            // Nothing travels in a pull-off. The upper finger flicks sideways off the string: that is the arrow.
+            const [nx, ny] = [(ax - bx) / (span || 1), (ay - by) / (span || 1)];
+            const at = (n2: number, d2: number) => `${ax + nx * r * n2 + dx * r * d2} ${ay + ny * r * n2 + dy * r * d2}`;
+            d += ` M${at(1.2, 0.9)} Q${at(2.1, 0.2)} ${at(2.1, -2)}`;
+          }
           [tx, ty] = [mx + (ex - sx) * lean + dx * r * (slur.kind === 'slide' ? 1.4 : 0.8), my + (ey - sy) * lean + dy * r * (slur.kind === 'slide' ? 1.4 : 0.8)];
         }
         path.setAttribute('d', d);
@@ -249,9 +255,14 @@ export function Sheet({ song, layout: l, zoom = 1, onTap, quiet }: { song: Song;
           const ring = rings.current[ringed++];
           if (ring) {
             ring.style.display = '';
-            ring.setAttribute('cx', String(cx));
-            ring.setAttribute('cy', String(cy));
-            ring.setAttribute('r', String(r * (1.65 - 0.3 * p)));
+            // The ring says its fret from the start: the number in flight passes over frets that are not its own.
+            ring.setAttribute('transform', `translate(${cx} ${cy})`);
+            ring.firstElementChild!.setAttribute('r', String(r * (1.65 - 0.3 * p)));
+            const t = ring.lastElementChild!;
+            if (t.textContent !== label(n)) t.textContent = label(n);
+            // The same note again: the ring itself is what is sounding now.
+            const again = evs[next - 1]?.notes.some((x) => x.string === n.string && x.fret === n.fret && beat < x.start + x.duration);
+            ring.dataset.look = again ? 'now' : '';
           }
           if (!l.joined) {
             put(n, u, v, 1, 1, 'next');
@@ -444,7 +455,10 @@ export function Sheet({ song, layout: l, zoom = 1, onTap, quiet }: { song: Song;
           <line key={i} ref={(e) => void (wakes.current[i] = e)} className="sheet-wake" style={{ display: 'none' }} />
         ))}
         {Array.from({ length: 6 }, (_, i) => (
-          <circle key={i} ref={(e) => void (rings.current[i] = e)} className="sheet-ring" style={{ display: 'none' }} />
+          <g key={i} ref={(e) => void (rings.current[i] = e)} className="sheet-ring" style={{ display: 'none' }}>
+            <circle />
+            <text dy=".36em" fontSize={num} />
+          </g>
         ))}
         {[0, 1, 2].map((i) => (
           <g key={i} ref={(e) => void (guides.current[i] = e)} className="sheet-guide" style={{ display: 'none' }}>

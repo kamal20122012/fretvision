@@ -98,13 +98,13 @@ export function Hand({ ghost, numbers }: { ghost: boolean; numbers: boolean }) {
       const down = fs[f].pressing ? 1 : 0;
       press.value[f] += (down - press.value[f]) * (1 - Math.exp(-dt * (down ? 40 : 12)));
 
-      // The finger's number, on the back of its last bone, reading upright from the page's side.
+      // The finger's number, on the back of its last bone, above the pad and the discs, reading upright from the page's side.
       const mark = nailRefs.current[f];
       if (mark) {
         const r3 = FINGERS[f].R[2];
         const bone = v().subVectors(fp.T, fp.D).normalize();
         const back = v().copy(fp.u).multiplyScalar(Math.sin(fp.phi)).addScaledVector(fp.n, -Math.cos(fp.phi)).normalize();
-        mark.position.copy(fp.T).addScaledVector(bone, -0.75).addScaledVector(back, r3 * 0.9);
+        mark.position.copy(fp.T).addScaledVector(bone, -1.5).addScaledVector(back, r3 * 0.95);
         const up = bone.multiplyScalar(-1);
         mark.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(v().crossVectors(up, back), up, back));
         if (seam.layout.vertical && seam.layout.joined) mark.rotateZ(Math.PI / 2);

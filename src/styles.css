@@ -183,10 +183,21 @@ input {
   stroke: var(--ink-blue);
   stroke-width: 2;
 }
-.sheet-ring {
-  fill: rgba(251, 251, 249, 0.55);
+.sheet-ring circle {
+  fill: rgba(251, 251, 249, 0.86);
   stroke: var(--print);
   stroke-width: 3;
+}
+.sheet-ring text {
+  text-anchor: middle;
+  font-weight: 680;
+  fill: var(--print);
+}
+.sheet-ring[data-look='now'] circle {
+  fill: var(--ink-blue);
+}
+.sheet-ring[data-look='now'] text {
+  fill: #fff;
 }
 .sheet-wake {
   stroke: var(--print);
