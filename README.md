@@ -2,12 +2,18 @@
 
 Upload a photo or PDF of music and practise it on a 3D guitar. A hand shows where every finger goes, including bends, hammer-ons, pull-offs, slides, vibrato and barres. The tab scrolls with playback, and you can loop sections, slow down and step note by note.
 
+**Try it:** https://fretvision.vercel.app
+
 ## Run
+
+You need Node.js 22 or later.
 
 ```bash
 npm install
-npm run dev        # API on :8787, app on http://localhost:5180
+npm run dev:offline   # http://localhost:5180, no accounts or keys needed
 ```
+
+That runs everything with an empty in-memory database. To use your own sign-in and database, copy `.env.example` to `.env.local`, fill it in, and use `npm run dev` (API on :8787, app on the same address).
 
 ### Which AI reads the music
 
@@ -102,3 +108,11 @@ The desk draws only while something moves (`src/scene/awake.ts`): paused, it dra
 - **Which string:** the sounding part of the string shakes and turns ultramarine, from the finger to the edge of the page. A bent string pushes its neighbours aside (`Strings.tsx`).
 
 Check it with `npx tsx scripts/hand-check.ts` (built-in exercises) or `npx tsx scripts/vet.ts <transcription.ndjson|json>…` (any song: reader sanity, playability, joint-angle stats and fingertip accuracy; `WHY=20` lists the worst misses, `TUNE='{…}'` tries other pose settings).
+
+## Contributing
+
+Issues and pull requests are welcome. Run `npm test` before you open one: it checks types, the song library, the sound and how accurately the fingers land.
+
+## Licence
+
+[MIT](LICENSE). Two dependencies carry their own terms: `heic-to` (reads iPhone photos) is LGPL-3.0, and the Archivo typeface is under the SIL Open Font License. The sample pieces in `fixtures/` and the built-in lessons are by composers whose work is in the public domain, or were written for FretVision.

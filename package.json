@@ -1,6 +1,8 @@
 {
   "name": "fretvision",
   "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
   "scripts": {
     "dev": "concurrently -k -n api,web -c yellow,cyan \"tsx watch server/index.ts\" \"vite\"",
     "dev:offline": "FRETVISION_OFFLINE=1 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY= npm run dev",
