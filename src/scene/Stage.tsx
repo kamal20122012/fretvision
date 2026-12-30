@@ -19,7 +19,7 @@ export const CAMERA_PRESETS: Record<CameraPreset, { label: string; hint: string;
   player: { label: 'Your eyes', hint: 'Over your shoulder, how you see your own neck', offset: [3, 15, 24], fov: 34 },
   front: { label: 'Teacher', hint: 'Like a teacher sitting opposite', offset: [0, 25, -16], fov: 34 },
   closeup: { label: 'Close up', hint: 'Tight on the fingers', offset: [-2, 15, 13.5], fov: 30 },
-  whole: { label: 'Whole guitar', hint: 'Step back and see where on the neck you are', offset: [4, 56, 50], fov: 36, at: 27 },
+  whole: { label: 'Whole guitar', hint: 'Step back and see where on the neck you are', offset: [4, 58, 46], fov: 29, at: 29 },
 };
 
 export interface StageOptions {

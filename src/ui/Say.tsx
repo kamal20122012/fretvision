@@ -8,11 +8,11 @@ import { findSlurs, type Slur } from '../engine/expression';
 import { moveName, shiftText } from './music';
 
 const HOW: Record<string, string> = {
-  bend: 'Push the string towards the ceiling until the pitch arrives. The fingers behind help.',
+  bend: 'Push the string towards the ceiling. The fingers behind it help.',
   bend_release: 'Bend up, hold it, then let the string come back without lifting. Pick only once.',
   prebend_release: 'Bend before you pick, then let it down slowly.',
   hammer_on: "Don't pick. Bring the finger down hard, right behind the fret.",
-  pull_off: 'Don’t pick. Flick the finger off the string so it plucks as it leaves.',
+  pull_off: 'Pick this one: there is no ringing note to pull off from.',
   slide_up: 'Keep pressing and glide up. Pick only the first note.',
   slide_down: 'Keep pressing and glide down. Pick only the first note.',
   vibrato: 'Rock the string a little, from the wrist.',
@@ -27,6 +27,16 @@ function slursOf(song: Song) {
 }
 const name = (n: Note) => FINGER_NAMES[n.finger];
 const withFinger = (n: Note) => (n.finger === 4 ? 'Pinky' : `${name(n)} finger`);
+
+/** How to make the move. A pull-off is made by the finger that leaves, not the one that stays. */
+function howTo(n: Note, slur?: Slur) {
+  if (slur?.kind === 'pull') {
+    const leaves = `Don't pick. Flick the ${withFinger(slur.from).toLowerCase()} off fret ${slur.from.fret} so it plucks the string.`;
+    return n.fret > 0 ? `${leaves} Have the ${withFinger(n).toLowerCase()} waiting on fret ${n.fret}.` : `${leaves} The open string rings.`;
+  }
+  if (slur?.kind === 'slide') return `Keep pressing and glide from fret ${slur.from.fret} to ${n.fret}. Don't pick again.`;
+  return HOW[n.technique] ?? '';
+}
 
 function sentence(e: NoteEvent) {
   const down = e.notes.filter((n) => n.fret > 0).sort((a, b) => a.finger - b.finger || b.string - a.string);
@@ -47,7 +57,7 @@ function Coming({ song, beat, i }: { song: Song; beat: number; i: number }) {
     const e = song.events[k];
     const away = (e.start - beat) / bps;
     if (away > AHEAD) break;
-    if (-away > 0.55 && !e.notes.some((n) => n.bend > 0 && beat < n.start + n.duration * 0.7)) continue;
+    if (-away > 0.2 && !e.notes.some((n) => n.bend > 0 && beat < n.start + n.duration * 0.7)) continue;
     const n = e.notes.find((x) => moveName(x, slurs.get(x.id)));
     const shift = song.shifts.find((s) => s.event === e.index);
     if (!n && !shift) continue;
@@ -57,7 +67,7 @@ function Coming({ song, beat, i }: { song: Song; beat: number; i: number }) {
         <b>
           <em className={k <= i ? 'on' : ''}>{when}</em> {n ? moveName(n, slurs.get(n.id)) : shiftText(shift!).head}
         </b>
-        <span>{n ? `${sentence({ ...e, notes: [n] })}. ${HOW[n.technique] ?? ''}` : `${shiftText(shift!).how}.`}</span>
+        <span>{n ? slurs.get(n.id)?.kind === 'pull' ? howTo(n, slurs.get(n.id)) : `${sentence({ ...e, notes: [n] })}. ${howTo(n, slurs.get(n.id))}` : `${shiftText(shift!).how}.`}</span>
       </p>
     );
   }
@@ -76,8 +86,8 @@ export function Say({ song }: { song: Song }) {
   const next = song.events[i + 1];
   const after = next?.notes.find((n) => moveName(n, slursOf(song).get(n.id)));
   const shift = next && song.shifts.find((s) => s.event === next.index);
-  const how = special ? HOW[special.technique] : '';
-  const then = after ? `Next: ${moveName(after, slursOf(song).get(after.id))!.toLowerCase()} with the ${withFinger(after).toLowerCase()}, fret ${after.fret}.` : shift ? `Next: ${shiftText(shift).head.toLowerCase()}.` : '';
+  const how = special ? howTo(special, slursOf(song).get(special.id)) : '';
+  const then = after ? `Next: ${moveName(after, slursOf(song).get(after.id))!.toLowerCase()} ${slursOf(song).get(after.id)?.kind === 'pull' ? 'to' : `with the ${withFinger(after).toLowerCase()},`} fret ${after.fret}.` : shift ? `Next: ${shiftText(shift).head.toLowerCase()}.` : '';
   return (
     <p className="say" aria-live={wait ? 'polite' : 'off'}>
       <b>{sentence(e)}</b>

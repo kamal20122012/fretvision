@@ -53,17 +53,19 @@ export function Landing({ onOpen, pendingSong }: Props) {
             </button>
           </p>
         )}
-        <Desk song={song} options={OPTIONS} intro={intro} onTap={listen} quiet />
-        <div className="hero-copy">
-          <h1>Every number is a place.</h1>
-          <p>FretVision reads your sheet music, then shows a hand playing it: which finger, which string, which fret, and when.</p>
-          <div className="actions">
-            <button className="go" onClick={listen}>
-              Play with sound
-            </button>
-            <button className="word" onClick={auth.signUp}>
-              Add your sheet music
-            </button>
+        <div className="hero-desk">
+          <Desk song={song} options={OPTIONS} intro={intro} onTap={listen} quiet />
+          <div className="hero-copy">
+            <h1>Every number is a place.</h1>
+            <p>FretVision reads your sheet music, then shows a hand playing it: which finger, which string, which fret, and when.</p>
+            <div className="actions">
+              <button className="go" onClick={listen}>
+                Play with sound
+              </button>
+              <button className="word" onClick={auth.signUp}>
+                Add your sheet music
+              </button>
+            </div>
           </div>
         </div>
       </section>

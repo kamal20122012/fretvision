@@ -6,7 +6,8 @@
 // smaller, with a dotted line to it. If either is a bend, slur or slide, that movement is drawn and named before it comes.
 import { useEffect, useMemo, useRef, useState, type PointerEvent as Down } from 'react';
 import type { Note, NoteEvent, Song } from '../types';
-import { bendPush, fretCenterX, stringZ } from '../engine/guitar';
+import { fingerPressX } from '../scene/choreo';
+import { bendPush, stringZ } from '../engine/guitar';
 import { findSlurs } from '../engine/expression';
 import { transport } from '../audio/transport';
 import { lineAt, seam, toDesk, type DeskLayout } from '../scene/seam';
@@ -126,9 +127,19 @@ export function Sheet({ song, layout: l, zoom = 1, onTap, quiet }: { song: Song;
         const t = g.lastElementChild!;
         if (t.textContent !== label(n)) t.textContent = label(n);
       };
+      // Where the fingertip presses: just behind the fret wire.
+      const placeX = (n: Note) => (n.fret === 0 ? -0.35 : fingerPressX(n.fret, n.finger));
       const spot = (n: Note): [number, number] => {
-        const x3 = n.fret === 0 ? -0.35 : fretCenterX(n.fret);
-        const [x, y] = toDesk(x3, 0.3, stringZ(n.string, Math.max(0, x3)));
+        const x3 = placeX(n);
+        const z = stringZ(n.string, Math.max(0, x3));
+        let [x, y] = toDesk(x3, 0.3, z);
+        if (!l.joined) {
+          // Seen at an angle a disc would hide the finger: it stands beside the fingertip, on the low E side.
+          const [qx, qy] = toDesk(x3, 0.3, z + 1);
+          const d = Math.hypot(qx - x, qy - y) || 1;
+          x += ((qx - x) / d) * r * 1.3;
+          y += ((qy - y) / d) * r * 1.3;
+        }
         const [u, v] = l.vertical ? [y, x] : [x, y];
         return [Math.max(r + 8, u), v];
       };
@@ -161,18 +172,20 @@ export function Sheet({ song, layout: l, zoom = 1, onTap, quiet }: { song: Song;
         const [path, goal, tag] = [g.children[0], g.children[1], g.children[2]] as [SVGPathElement, SVGCircleElement, SVGGElement];
         const [bx, by] = xy(...spot(n));
         // Which way low E lies on the screen, whatever the view.
-        const x3 = n.fret === 0 ? -0.35 : fretCenterX(n.fret);
+        const x3 = placeX(n);
         const z = stringZ(n.string, Math.max(0, x3));
         const [ox, oy] = toDesk(x3, 0.3, z);
         const [qx, qy] = toDesk(x3, 0.3, z + 1);
         const cm = Math.hypot(qx - ox, qy - oy) || 1;
         const [dx, dy] = [(qx - ox) / cm, (qy - oy) / cm];
         let d = '';
+        let side = 1; // which side of the string the name stands on
         let [tx, ty] = [bx + dx * r * 3.1, by + dy * r * 3.1];
         goal.style.display = 'none';
         if (n.bend > 0) {
           const push = bendPush(n.string, n.bend) * cm;
           const way = Math.sign(push);
+          side = way;
           const [gx, gy] = [bx + dx * push, by + dy * push];
           goal.style.display = '';
           goal.setAttribute('cx', String(gx));
@@ -189,8 +202,9 @@ export function Sheet({ song, layout: l, zoom = 1, onTap, quiet }: { song: Song;
           const bow = slur.kind === 'slide' ? 0 : Math.min(r * 3, span * 0.25 + r);
           const [sx, sy, ex, ey] = [ax + dx * r * start, ay + dy * r * start, bx + dx * r * 1.75, by + dy * r * 1.75];
           const [mx, my] = [(sx + ex) / 2 + dx * bow, (sy + ey) / 2 + dy * bow];
+          const lean = 0.3; // the name leans towards the note it belongs to
           d = `M${sx} ${sy} Q${mx} ${my} ${ex} ${ey}`;
-          [tx, ty] = [mx + dx * r * (slur.kind === 'slide' ? 1.4 : 0.8), my + dy * r * (slur.kind === 'slide' ? 1.4 : 0.8)];
+          [tx, ty] = [mx + (ex - sx) * lean + dx * r * (slur.kind === 'slide' ? 1.4 : 0.8), my + (ey - sy) * lean + dy * r * (slur.kind === 'slide' ? 1.4 : 0.8)];
         }
         path.setAttribute('d', d);
         const text = tag.lastElementChild as SVGTextElement;
@@ -200,6 +214,7 @@ export function Sheet({ song, layout: l, zoom = 1, onTap, quiet }: { song: Song;
         const box = tag.firstElementChild!;
         box.setAttribute('x', String(-w / 2));
         box.setAttribute('width', String(w));
+        if (l.vertical) tx += dx * side * (w / 2 - r * 0.6); // beside it on an upright neck, never over the ring
         tx = Math.max(w / 2 + 6, Math.min(l.w - w / 2 - 6, tx));
         for (const [ox2, oy2] of tags) if (Math.abs(ox2 - tx) < 130 && Math.abs(oy2 - ty) < 30) ty = oy2 + 32;
         tags.push([tx, ty]);
@@ -209,15 +224,17 @@ export function Sheet({ song, layout: l, zoom = 1, onTap, quiet }: { song: Song;
       const bending = !!last && beat < last.start + Math.max(...last.notes.map((n) => n.duration));
       guide(0, bending ? last : undefined, 'now', 'bend');
       guide(1, e, 'next');
-      guide(2, then, 'later');
+      guide(2, bending && last.notes.some((n) => n.bend > 0) ? undefined : then, 'later'); // one thing at a time while a bend is held
 
       // What has just sounded: the disc becomes the press. An open string has no finger to show, so it stays while it rings.
       const running = transport.state.playing || transport.previewing;
       for (let k = Math.max(0, next - 3); k < next; k++)
         for (const n of evs[k].notes) {
           const age = ((beat - n.start) * 60) / (song.tempo * transport.state.speed);
-          const fade = running ? 1 - age / 0.3 : n.fret === 0 && k === next - 1 && beat < n.start + n.duration ? 1 : 0;
-          if (fade > 0) put(n, ...spot(n), running ? 1 + age * 1.8 : 1, fade, 'now');
+          const same = e?.notes.some((x) => x.string === n.string && x.fret === n.fret);
+          // A flash as it sounds, then a small blue number for as long as it is the note being played.
+          if (running && age < 0.25) put(n, ...spot(n), 1.25 - age * 2.1, 1, 'now');
+          else if (k === next - 1 && !same && beat < n.start + n.duration) put(n, ...spot(n), 0.72, 1, 'now');
         }
 
       // The next one.
@@ -393,7 +410,7 @@ export function Sheet({ song, layout: l, zoom = 1, onTap, quiet }: { song: Song;
                   )}
                   {p && slurs.has(n.id) && (
                     <text className="sheet-small" x={xy((pu + u) / 2, above(n.string, o + l.gap * 0.42))[0]} y={xy((pu + u) / 2, above(n.string, o + l.gap * 0.42))[1]} dy={l.vertical ? '.35em' : 0} style={l.vertical ? { textAnchor: 'start' } : undefined}>
-                      {slurs.get(n.id)!.kind}
+                      {l.vertical ? { hammer: 'h', pull: 'p', slide: 'sl' }[slurs.get(n.id)!.kind] : slurs.get(n.id)!.kind}
                     </text>
                   )}
                   <rect className="sheet-gap" x={x - w / 2} y={y - num * 0.55} width={w} height={num * 1.1} />

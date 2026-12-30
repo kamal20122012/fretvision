@@ -121,6 +121,9 @@ export function buildChoreo(song: Song): Choreo {
       }
       const noteEnd = Math.max(...p.notes.map((n) => n.start + n.duration));
       if (!Number.isFinite(rel) || rel > noteEnd + 2) rel = Math.max(noteEnd + 0.5, Math.min(rel, noteEnd + 2));
+      // A plain note may be held on for economy, but nobody holds a string bent once its note is over.
+      const end = p.notes[p.notes.length - 1];
+      if (end.bend > 0 && end.technique === 'bend' && rel > noteEnd) [rel, kind, away] = [noteEnd, 'lift', false];
       p.release = rel;
       p.releaseKind = kind;
       p.handAway = away && Number.isFinite(rel) && rel === evs.find((e) => e.start === rel)?.start;

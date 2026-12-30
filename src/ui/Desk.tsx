@@ -18,7 +18,7 @@ function measure(w: number, h: number, joined: boolean, reveal: number, quiet?: 
     const s = h * 0.63;
     return { w, h, vertical: true, joined, seam: Math.round(s * reveal), mid: w * 0.33, gap: Math.min(w / 15, s / 20) };
   }
-  const gap = Math.min((w * 0.6) / 30, h / 16.5);
+  const gap = Math.min((w * 0.6) / 30, h / (quiet ? 23 : 16.5));
   // Room for the knuckles above; words go below the lines, and a headline needs more of it than a lesson does.
   const mid = quiet ? Math.max(h * 0.4, gap * 9.6) : Math.min(h - gap * 8.6, Math.max(h * 0.54, gap * 10.6));
   return { w, h, vertical: false, joined, seam: Math.round(w * 0.6 * reveal), mid, gap };

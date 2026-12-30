@@ -706,6 +706,7 @@ input {
   padding: 0 28px;
 }
 .hero,
+.hero-desk,
 .open-song {
   position: relative;
 }
@@ -722,7 +723,8 @@ input {
   z-index: 4;
   left: calc(60% + 36px);
   right: 28px;
-  bottom: 40px;
+  /* Always clear of the bottom string: the same sums as measure() in Desk.tsx, for a quiet desk. */
+  top: max(40% + min(2vw, 100% / 23) * 3.6, min(2vw, 100% / 23) * 13.2);
 }
 .hero-copy h1,
 .pages h1 {
